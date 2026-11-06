@@ -53,6 +53,7 @@ a.wiki-link:hover, .quick-links a:hover { color: #1e90ff; text-decoration: under
 .wiki-info p { margin: 8px 0; }
 .wiki-info tr.score-row th, .wiki-info tr.score-row td { background-color: #2b1f1a; }
 .wiki-info .score-math { display: block; font-size: 12px; font-weight: normal; color: #aaa; }
+.wiki-info tr.score-heading th { background-color: #4a2f22; color: #ffb28f; text-align: left; font-size: 13px; }
 .wiki-info td.score-note { font-size: 12px; color: #aaa; font-style: italic; }
 .wiki-info a { color: #00bfff; }
 
@@ -1004,7 +1005,7 @@ function loadFloors(episode, floorList, onDone) {
 // floor: it comes straight after the floor that holds its elevator.
 // On the secret floor itself, only the floors up to that elevator count.
 // If the elevator floor isn't known (entryFloor 0) the secret floor is left out.
-function computeRoute(level, entryFloor) {
+function computeRoute(level, entryFloor, includeSecret) {
     let route;
     let lastFloor;
     let fl;
@@ -1018,11 +1019,50 @@ function computeRoute(level, entryFloor) {
 
     for (fl = 1; fl <= lastFloor; fl = fl + 1) {
         route.push(fl);
-        if (level.floor !== 10 && fl === entryFloor) {
+        if (level.floor !== 10 && includeSecret === true && fl === entryFloor) {
             route.push(10);
         }
     }
     return route;
+}
+
+// The sets of rows to show. Floors played after the secret elevator get two:
+// one for people who took the secret exit, one for people who skipped it.
+// Every other floor gets one, because the secret floor either hasn't come up
+// yet, or this is the secret floor.
+function chooseScenarios(level, entryFloor) {
+    let scenarios;
+
+    scenarios = [];
+    if (level.floor !== 10 && entryFloor > 0 && level.floor > entryFloor) {
+        scenarios.push({ heading: "If you took the secret exit", route: computeRoute(level, entryFloor, true) });
+        scenarios.push({ heading: "If you skipped the secret floor", route: computeRoute(level, entryFloor, false) });
+    } else {
+        scenarios.push({ heading: null, route: computeRoute(level, entryFloor, true) });
+    }
+    return scenarios;
+}
+
+// Every floor that any of the scenarios needs, each listed once
+function collectFloors(scenarios) {
+    let seen;
+    let list;
+    let route;
+    let i;
+    let j;
+
+    seen = {};
+    list = [];
+    for (i = 0; i < scenarios.length; i = i + 1) {
+        route = scenarios[i].route;
+        for (j = 0; j < route.length; j = j + 1) {
+            if (seen[route[j]] === undefined) {
+                seen[route[j]] = true;
+                list.push(route[j]);
+            }
+        }
+    }
+    return list;
 }
 
 function describeRoute(route) {
@@ -1122,31 +1162,28 @@ function showScoreMessage(code, loadingRow, message) {
     }
 }
 
-// Works out the sums and swaps the "Loading" row for the real rows
-function fillScoreRows(code, level, here, route, infos, loadingRow, secretLeftOut) {
+// Builds the three rows for one route. Gives back the rows, or valid: false
+// if the difficulty columns of the wiki pages don't line up.
+function buildScenarioRows(level, here, route, infoByFloor) {
     let columnCount;
     let column;
     let routeIndex;
     let value;
     let rawSum;
     let bonus;
+    let thisFloorBonus;
     let carriedIn;
     let cleared;
     let afterBonus;
-    let thisFloorBonus;
-    let noteText;
     let carriedTexts;
     let carriedMath;
     let clearedTexts;
     let clearedMath;
     let afterTexts;
     let afterMath;
+    let carriedLabel;
+    let rows;
     let valid;
-    let columnsInRow;
-    let rowsToAdd;
-    let note;
-    let noteCell;
-    let parent;
     let i;
 
     columnCount = here.values.length;
@@ -1165,6 +1202,7 @@ function fillScoreRows(code, level, here, route, infos, loadingRow, secretLeftOu
     } else {
         thisFloorBonus = PERFECT_BONUS_PER_FLOOR;
     }
+
     carriedTexts = [];
     carriedMath = [];
     clearedTexts = [];
@@ -1175,8 +1213,8 @@ function fillScoreRows(code, level, here, route, infos, loadingRow, secretLeftOu
 
     for (column = 0; column < columnCount; column = column + 1) {
         rawSum = 0;
-        for (routeIndex = 0; routeIndex < infos.length; routeIndex = routeIndex + 1) {
-            value = numberForColumn(infos[routeIndex].values, column, columnCount);
+        for (routeIndex = 0; routeIndex < route.length; routeIndex = routeIndex + 1) {
+            value = numberForColumn(infoByFloor[route[routeIndex]].values, column, columnCount);
             if (isNaN(value)) {
                 valid = false;
             } else {
@@ -1188,43 +1226,102 @@ function fillScoreRows(code, level, here, route, infos, loadingRow, secretLeftOu
         afterBonus = cleared + thisFloorBonus;
 
         carriedTexts.push(formatScore(carriedIn));
-        carriedMath.push(formatScore(rawSum) + " + " + formatScore(bonus));
+        if (route.length === 0) {
+            carriedMath.push("start of the episode");
+        } else {
+            carriedMath.push(formatScore(rawSum) + " + " + formatScore(bonus));
+        }
         clearedTexts.push(formatScore(cleared));
         clearedMath.push(formatScore(carriedIn) + " + " + formatScore(here.values[column]));
         afterTexts.push(formatScore(afterBonus));
         afterMath.push(formatScore(cleared) + " + " + formatScore(thisFloorBonus));
     }
 
+    if (route.length === 0) {
+        carriedLabel = "Carried in (new game)";
+    } else {
+        carriedLabel = "Carried in (" + describeRoute(route) + ")";
+    }
+
+    rows = [
+        makeScoreRow(carriedLabel, here.spans, carriedTexts, carriedMath),
+        makeScoreRow("Score once this floor is cleared", here.spans, clearedTexts, clearedMath)
+    ];
+    // The boss floor ends the episode with no end-of-level tally, so it has no bonuses
+    if (level.floor !== 9) {
+        rows.push(makeScoreRow("After this floor's bonuses", here.spans, afterTexts, afterMath));
+    }
+
+    return { valid: valid, rows: rows };
+}
+
+function makeScoreHeadingRow(text, columnsInRow) {
+    let row;
+    let cell;
+
+    row = document.createElement("tr");
+    row.className = "score-heading";
+    cell = document.createElement("th");
+    cell.setAttribute("colspan", columnsInRow);
+    cell.textContent = text;
+    row.appendChild(cell);
+    return row;
+}
+
+// Works out the sums and swaps the "Loading" row for the real rows
+function fillScoreRows(code, level, here, scenarios, infoByFloor, loadingRow, secretLeftOut) {
+    let built;
+    let allRows;
+    let valid;
+    let columnsInRow;
+    let noteText;
+    let note;
+    let noteCell;
+    let parent;
+    let i;
+
+    columnsInRow = 1;
+    for (i = 0; i < here.spans.length; i = i + 1) {
+        columnsInRow = columnsInRow + here.spans[i];
+    }
+
+    valid = true;
+    allRows = [];
+    for (i = 0; i < scenarios.length; i = i + 1) {
+        built = buildScenarioRows(level, here, scenarios[i].route, infoByFloor);
+        if (built.valid === false) {
+            valid = false;
+        }
+        if (scenarios[i].heading !== null) {
+            allRows.push(makeScoreHeadingRow(scenarios[i].heading, columnsInRow));
+        }
+        allRows = allRows.concat(built.rows);
+    }
+
     parent = loadingRow.parentNode;
     if (code === currentCode && parent !== null) {
         if (valid === false) {
             parent.insertBefore(
-                makeScoreMessageRow("Carried-in score", "The difficulty columns on the wiki pages don't line up, so no sum is shown.", columnCount),
+                makeScoreMessageRow("Score sums", "The difficulty columns on the wiki pages don't line up, so no sum is shown.", here.values.length),
                 loadingRow
             );
         } else {
-            rowsToAdd = [
-                makeScoreRow("Carried in (" + describeRoute(route) + ")", here.spans, carriedTexts, carriedMath),
-                makeScoreRow("Score once this floor is cleared", here.spans, clearedTexts, clearedMath),
-                makeScoreRow("After this floor's bonuses", here.spans, afterTexts, afterMath)
-            ];
-            for (i = 0; i < rowsToAdd.length; i = i + 1) {
-                parent.insertBefore(rowsToAdd[i], loadingRow);
+            for (i = 0; i < allRows.length; i = i + 1) {
+                parent.insertBefore(allRows[i], loadingRow);
             }
 
-            columnsInRow = 1;
-            for (i = 0; i < here.spans.length; i = i + 1) {
-                columnsInRow = columnsInRow + here.spans[i];
+            noteText = "Assumes 100% kills, secrets and treasure on every regular floor (+30,000 each). The secret floor pays a flat 15,000 instead, with no percentages or time bonus. Time bonuses (500 per second under a floor's par time) depend on how fast you were, so they are not included: your own score minus the figure here is what they added. \"Once this floor is cleared\" is the score on screen before you leave; \"After this floor's bonuses\" is what the next floor starts with.";
+            if (level.floor === 9) {
+                noteText = noteText + " The boss floor has no end-of-level tally, so there is no bonus row for it.";
+            }
+            if (secretLeftOut === true) {
+                noteText = noteText + " The secret floor is not included because the wiki doesn't say which floor leads to it.";
             }
             note = document.createElement("tr");
             note.className = "score-row";
             noteCell = document.createElement("td");
             noteCell.setAttribute("colspan", columnsInRow);
             noteCell.className = "score-note";
-            noteText = "Assumes 100% kills, secrets and treasure on every regular floor (+30,000 each) and the secret floor's flat 15,000, which has no percentages or time bonus. Time bonuses (500 per second under a floor's par time) depend on how fast you were, so they are not included: your own score minus the figure here is what they added. \"Once this floor is cleared\" is the score on screen before you leave; \"After this floor's bonuses\" is what the next floor starts with.";
-            if (secretLeftOut === true) {
-                noteText = noteText + " The secret floor is not included because the wiki doesn't say which floor leads to it.";
-            }
             noteCell.textContent = noteText;
             note.appendChild(noteCell);
             parent.insertBefore(note, loadingRow);
@@ -1233,23 +1330,32 @@ function fillScoreRows(code, level, here, route, infos, loadingRow, secretLeftOu
     }
 }
 
-function loadRouteAndFill(code, level, here, entryFloor, loadingRow) {
-    let route;
+function loadScenariosAndFill(code, level, here, entryFloor, loadingRow) {
+    let scenarios;
+    let floorList;
     let secretLeftOut;
 
-    route = computeRoute(level, entryFloor);
-    secretLeftOut = (entryFloor === 0 && level.floor !== 10);
+    scenarios = chooseScenarios(level, entryFloor);
+    floorList = collectFloors(scenarios);
+    secretLeftOut = (entryFloor === 0 && level.floor >= 2 && level.floor !== 10);
 
-    loadFloors(level.episode, route, function (infos) {
+    loadFloors(level.episode, floorList, function (infos) {
+        let infoByFloor;
+        let i;
+
         if (infos === null) {
             showScoreMessage(code, loadingRow, "Couldn't load the earlier floors from the wiki, so no sum is shown.");
         } else {
-            fillScoreRows(code, level, here, route, infos, loadingRow, secretLeftOut);
+            infoByFloor = {};
+            for (i = 0; i < floorList.length; i = i + 1) {
+                infoByFloor[floorList[i]] = infos[i];
+            }
+            fillScoreRows(code, level, here, scenarios, infoByFloor, loadingRow, secretLeftOut);
         }
     });
 }
 
-// Called every time wiki info is shown. Floor 1 has nothing carried in, so it is skipped.
+// Called every time wiki info is shown
 function addScoreRows(code) {
     let level;
     let here;
@@ -1258,34 +1364,39 @@ function addScoreRows(code) {
 
     level = levels[currentIndex];
 
-    if (level.code === code && level.floor >= 2) {
+    if (level.code === code) {
         here = readHighscoreRow(wikiInfo);
         if (here === null) {
             if (wikiInfo.querySelector("table") !== null) {
                 hint = document.createElement("p");
                 hint.className = "hint";
-                hint.textContent = "Couldn't read the Highscore row in the wiki table, so no carried-in score is shown.";
+                hint.textContent = "Couldn't read the Highscore row in the wiki table, so no score sums are shown.";
                 wikiInfo.appendChild(hint);
             }
         } else {
-            loadingRow = makeScoreMessageRow("Carried-in score", "Loading the earlier floors...", here.values.length);
+            loadingRow = makeScoreMessageRow("Score sums", "Loading the earlier floors...", here.values.length);
             here.row.parentNode.insertBefore(loadingRow, here.row.nextSibling);
 
-            // The secret floor's wiki page says which floor holds its elevator
-            loadFloors(level.episode, [10], function (secretInfos) {
-                let entryFloor;
+            if (level.floor === 1) {
+                // Nothing comes before Floor 1, so there is nothing to look up
+                loadScenariosAndFill(code, level, here, 0, loadingRow);
+            } else {
+                // The secret floor's wiki page says which floor holds its elevator
+                loadFloors(level.episode, [10], function (secretInfos) {
+                    let entryFloor;
 
-                entryFloor = 0;
-                if (secretInfos !== null) {
-                    entryFloor = secretInfos[0].entryFloor;
-                }
+                    entryFloor = 0;
+                    if (secretInfos !== null) {
+                        entryFloor = secretInfos[0].entryFloor;
+                    }
 
-                if (entryFloor === 0 && level.floor === 10) {
-                    showScoreMessage(code, loadingRow, "Couldn't find which floor leads to this secret floor, so no sum is shown.");
-                } else {
-                    loadRouteAndFill(code, level, here, entryFloor, loadingRow);
-                }
-            });
+                    if (entryFloor === 0 && level.floor === 10) {
+                        showScoreMessage(code, loadingRow, "Couldn't find which floor leads to this secret floor, so no sum is shown.");
+                    } else {
+                        loadScenariosAndFill(code, level, here, entryFloor, loadingRow);
+                    }
+                });
+            }
         }
     }
 }
