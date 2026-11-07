@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://static.wikia.nocookie.net">
+<link rel="preconnect" href="https://wolfenstein.fandom.com">
+<title>Wolfenstein 3D Map Viewer</title>
+<style>
+/* Optional heading font. Put wolfenstein.woff2 (or .ttf) in a "fonts" folder next to this
+   file and it is used for headings. Without it the page simply uses its normal font. */
+@font-face {
+    font-family: "Wolfenstein";
+    src: local("Wolfenstein"), url("fonts/wolfenstein.woff2") format("woff2"), url("fonts/wolfenstein.ttf") format("truetype");
+    font-display: swap;
+}
+:root {
+    --bg-color: #121212; --container-bg: #1e1e1e; --text-color: #e0e0e0;
+    --accent-color: #ff4500; --accent-hover: #ff6347;
+    --warning-bg: #2d1616; --warning-border: #8b0000; --panel-border: #2f2f33;
+    --heading-font: "Wolfenstein", 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    --page-width: 1760px;
+}
+* { box-sizing: border-box; }
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: var(--bg-color); color: var(--text-color);
+    margin: 0; min-height: 100vh;
+}
+h1, h2, h3, .wiki-info h3, .records-box h3, .strategy-box h3 { font-family: var(--heading-font); letter-spacing: 0.04em; }
+
+/* Top bar: title on the left, level controls on the right */
+.topbar { position: sticky; top: 0; z-index: 50; background: linear-gradient(#262629, #19191b); border-bottom: 3px solid var(--accent-color); box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
+.topbar-inner { max-width: var(--page-width); margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+h1 { margin: 0; font-size: 26px; color: #fff; text-transform: uppercase; text-shadow: 2px 2px 4px rgba(0,0,0,0.6); }
+.controls { display: grid; grid-template-columns: 120px minmax(220px, 340px) 120px; align-items: center; gap: 10px; }
+.controls button { width: 100%; min-height: 44px; padding: 10px 8px; white-space: nowrap; }
+.controls select { width: 100%; min-width: 0; min-height: 44px; }
+button {
+    background-color: var(--accent-color); color: white; border: none; padding: 10px 15px;
+    font-size: 16px; font-weight: bold; border-radius: 4px; cursor: pointer; transition: background-color 0.2s;
+}
+button:hover { background-color: var(--accent-hover); }
+select { background-color: #333; color: white; border: 1px solid #555; padding: 10px; font-size: 16px; border-radius: 4px; cursor: pointer; max-width: 100%; }
+
+/* Two columns on a big screen: the map on the left, the facts on the right */
+.layout { max-width: var(--page-width); margin: 0 auto; padding: 20px 24px; display: grid; grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+.below { max-width: var(--page-width); margin: 0 auto; padding: 0 24px 28px; }
+.panel { background-color: var(--container-bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 18px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+.map-panel { position: sticky; top: 84px; text-align: center; }
+.panel-title { margin: 0 0 10px 0; font-size: 20px; color: #fff; text-transform: uppercase; }
+.links-container { margin: 0 0 14px 0; display: flex; justify-content: center; gap: 8px 20px; flex-wrap: wrap; }
+a.wiki-link, .quick-links a { color: #00bfff; text-decoration: none; font-weight: bold; font-size: 15px; }
+a.wiki-link:hover, .quick-links a:hover { color: #1e90ff; text-decoration: underline; }
+.map-preview-container { border: 2px solid #333; background-color: #000; padding: 10px; border-radius: 4px; cursor: pointer; display: inline-block; max-width: 100%; -webkit-tap-highlight-color: transparent; }
+.map-preview { max-width: 100%; max-height: calc(100vh - 280px); min-height: 120px; width: auto; height: auto; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.hint { font-size: 12px; color: #888; margin-top: 5px; }
+.map-hint { margin-top: 10px; }
+
+.strategy-box { display: none; background-color: var(--warning-bg); border: 2px solid var(--warning-border); padding: 15px; border-radius: 6px; margin-bottom: 15px; text-align: left; }
+.strategy-box h3 { margin-top: 0; color: #ff6347; }
+
+/* Wiki stats panel */
+.wiki-info { margin-top: 0; text-align: left; font-size: 14px; line-height: 1.5; }
+.wiki-info table { border-collapse: collapse; width: 100%; margin-bottom: 10px; }
+.wiki-info th, .wiki-info td { border: 1px solid #333; padding: 4px 8px; text-align: left; }
+.wiki-info th { background-color: #2a2a2a; }
+.wiki-info td td, .wiki-info td th { font-size: 13px; }
+.wiki-info h3 { color: #ff6347; margin: 15px 0 5px 0; }
+.wiki-info h4 { color: #ffa07a; margin: 10px 0 5px 0; }
+.wiki-info ol, .wiki-info ul { padding-left: 25px; }
+.wiki-info p { margin: 8px 0; }
+.wiki-info tr.score-row th, .wiki-info tr.score-row td { background-color: #2b1f1a; }
+.wiki-info .score-math { display: block; font-size: 12px; font-weight: normal; color: #aaa; }
+.wiki-info tr.score-heading th { background-color: #4a2f22; color: #ffb28f; text-align: left; font-size: 13px; }
+.wiki-info td.score-note { font-size: 12px; color: #aaa; font-style: italic; }
+.wiki-info a { color: #00bfff; }
+
+/* Quick links at the bottom */
+.quick-links { text-align: left; font-size: 14px; }
+.quick-links h2 { margin: 0 0 12px 0; font-size: 18px; text-align: center; text-transform: uppercase; }
+#quickLinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 6px 28px; }
+.quick-row { margin-bottom: 0; line-height: 1.6; }
+.quick-row .episode-label { display: inline-block; min-width: 100px; color: #aaa; font-weight: bold; }
+
+.lightbox-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; height: 100dvh; background-color: rgba(0,0,0,0.92); z-index: 9999; overflow: hidden; cursor: zoom-out; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lightbox-overlay.open { display: block; }
+.lightbox-overlay.zoomed { cursor: grab; }
+.lightbox-content { position: absolute; top: 0; left: 0; transform-origin: 0 0; max-width: none; max-height: none; image-rendering: pixelated; image-rendering: crisp-edges; box-shadow: 0 0 20px rgba(255,255,255,0.1); -webkit-user-drag: none; will-change: transform; }
+.zoom-controls { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 2; cursor: default; }
+.zoom-controls { transition: opacity 0.25s ease; }
+.zoom-controls.hidden { opacity: 0; pointer-events: none; }
+.zoom-controls button { width: 52px; height: 48px; padding: 0; font-size: 22px; line-height: 1; background-color: rgba(40,40,40,0.92); border: 1px solid #666; }
+.zoom-controls button:hover { background-color: var(--accent-color); }
+.zoom-hint { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: 92vw; box-sizing: border-box; padding: 5px 12px; border-radius: 14px; background-color: rgba(0,0,0,0.65); color: #ccc; font-size: 12px; text-align: center; pointer-events: none; opacity: 0; }
+.lightbox-overlay.open .zoom-hint { animation: hintFade 5s ease-out; }
+@keyframes hintFade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Speedrun records */
+.records-box { margin: 18px 0 8px 0; padding-top: 14px; border-top: 1px solid #333; text-align: left; font-size: 14px; }
+.records-box:empty { display: none; }
+.records-box h3 { color: #ff6347; margin: 0 0 6px 0; font-size: 16px; }
+.records-box table { border-collapse: collapse; width: 100%; margin-bottom: 6px; }
+.records-box th, .records-box td { border: 1px solid #333; padding: 5px 8px; text-align: left; vertical-align: top; }
+.records-box th { background-color: #2a2a2a; }
+.records-box td.rec-time { font-weight: bold; white-space: nowrap; }
+.records-box { overflow-x: auto; overflow-wrap: normal; }
+.records-box th:nth-child(n+2), .records-box td:nth-child(2), .records-box td:nth-child(3) { white-space: nowrap; }
+.records-box .score-math { display: block; font-size: 12px; font-weight: normal; color: #aaa; }
+.records-box .rec-note { font-size: 12px; color: #aaa; margin: 4px 0; }
+.records-box a { color: #00bfff; }
+
+/* Tablets and phones: one column, map first */
+.wiki-info { overflow-x: auto; overflow-wrap: anywhere; }
+.wiki-info img { max-width: 100%; height: auto; }
+@media (max-width: 1000px) {
+    .topbar { position: static; }
+    .topbar-inner { flex-direction: column; align-items: stretch; gap: 10px; }
+    h1 { text-align: center; font-size: 24px; }
+    .controls { grid-template-columns: 120px minmax(0, 1fr) 120px; }
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .map-panel { position: static; }
+    .map-preview { max-height: 70vh; }
+}
+@media (max-width: 520px) {
+    .controls { grid-template-columns: 1fr 1fr; }
+    .controls select { grid-column: 1 / -1; order: -1; }
+}
+@media (max-width: 600px) {
+    h1 { font-size: 21px; }
+    .topbar-inner { padding: 10px 12px; }
+    .layout { padding: 12px; gap: 12px; }
+    .below { padding: 0 12px 16px; }
+    .panel { padding: 12px; }
+    .wiki-info, .records-box { font-size: 13px; }
+    .wiki-info th, .wiki-info td, .records-box th, .records-box td { padding: 3px 5px; }
+    .quick-row .episode-label { display: block; min-width: 0; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <h1>Wolfenstein 3D Map Viewer</h1>
+        <div class="controls">
+            <button id="prevBtn" title="Keyboard Shortcut: Left Arrow">◀ Back</button>
+            <select id="levelSelect"></select>
+            <button id="nextBtn" title="Keyboard Shortcut: Right Arrow">Forward ▶</button>
+        </div>
+    </div>
+</header>
+
+<main class="layout">
+    <section class="panel map-panel">
+        <h2 id="levelTitle" class="panel-title"></h2>
+
+        <div class="links-container">
+            <a id="wikiHyperlink" class="wiki-link" target="_blank" href="#">🌐 View Wiki Article</a>
+            <a id="steamHyperlink" class="wiki-link" target="_blank" href="#">🗺️ Steam Secret Map Guide</a>
+        </div>
+
+        <div class="map-preview-container" id="previewContainer" title="Click or tap to expand (Shortcut: Space or Enter)">
+            <img id="mapImg" class="map-preview" src="" alt="Select a level to view map" fetchpriority="high">
+        </div>
+        <div class="hint map-hint">Click or tap the map to expand it to fit your screen. Once expanded, scroll or pinch to zoom further.</div>
+        <div class="hint" id="mapMessage"></div>
+    </section>
+
+    <section class="panel info-panel">
+        <!-- Hand-written strategy note for E4M02 -->
+        <div id="strategyBox" class="strategy-box">
+        <h3>⚠️ CRITICAL LEVEL STRATEGY WARNING</h3>
+        <p><strong>On Floor 4 Map 2:</strong> You <em>HAVE TO LOOK AT THE MAP CAREFULLY</em>. If you don't and you just go pushing walls, the secret walls jam the OTHER secret walls and you are completely screwed...</p>
+        <p>In the red brick room - <strong>YOU HAVE TO DO IT IN THIS ORDER BELOW:</strong></p>
+        <p style="color: #ffd700; font-weight: bold; background: #400; padding: 8px; border-radius: 4px; text-align: center;">
+            Middle ➔ Upper Left ➔ Middle ➔ Lower Right ➔ Upper Left ➔ Push first wall into slot ➔ Lower Right
+        </p>
+        <p>This will get you to the door where the treasure, lives, and gun is at. Once you do this - go BACK and push some of those remaining walls around (but once you do it will <strong>BLOCK THE DOOR</strong> so make sure you get everything in that secret area <strong>FIRST</strong>).</p>
+        <hr style="border-color: var(--warning-border);">
+        <p><strong>Okay now for the bottom of the red brick room:</strong> If you do it wrong you won't get completion. To do this room you need to go all the way back to the beginning and enter the red bricks from that area. Push the first secret wall <strong>AND STOP - DO NOT PUSH ANYTHING ELSE</strong>.</p>
+        <p>Now go all the way back to the upper red brick room where you got to the treasure room and push the last secret wall.</p>
+    </div>
+
+        <!-- Filled in from the wiki every time the level changes (the speedrun records are slotted in after the stats table) -->
+        <div id="wikiInfo" class="wiki-info"></div>
+    </section>
+</main>
+
+<div class="below">
+    <section class="panel quick-links">
+        <h2>Wolfenstein 3D levels</h2>
+        <div id="quickLinks"></div>
+    </section>
+</div>
+
+<div id="lightbox" class="lightbox-overlay">
+    <img id="lightboxImg" class="lightbox-content" src="" alt="Enlarged Map View" draggable="false">
+    <div class="zoom-hint">Scroll or pinch to zoom · drag to move · click or tap to close</div>
+    <div class="zoom-controls">
+        <button id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out (-)">−</button>
+        <button id="zoomFitBtn" type="button" aria-label="Fit to screen" title="Fit to screen (0)">Fit</button>
+        <button id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
+    </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------
+// SETTINGS
+// ---------------------------------------------------------------
+var WIKI_IMAGE_BASE = "https://static.wikia.nocookie.net/wolfenstein/images/";
+var WIKI_SITE = "https://wolfenstein.fandom.com";
+var WIKI_PAGE_BASE = "https://wolfenstein.fandom.com/wiki/";
+var WIKI_API = "https://wolfenstein.fandom.com/api.php";
+var STEAM_GUIDE_URL = "https://steamcommunity.com/sharedfiles/filedetails/?id=1325446230";
+var STEAM_HASH_PREFIX = "#";   // Steam guides jump to a section when the section ID follows the #
+
+// Your score carries over from floor to floor.
+// A regular floor finished with 100% kills, 100% secrets and 100% treasure
+// adds 3 x 10,000 on its tally. Beating the par time adds 500 per second on top
+// of that, but how fast you were can't be known, so it is left out.
+var PERFECT_BONUS_PER_FLOOR = 30000;
+
+// The secret floor works differently: no percentages and no par time, just
+// one flat bonus for finishing it.
+var SECRET_FLOOR_BONUS = 15000;
+
+// A floor finished under its par time pays this much for every second to spare.
+var TIME_BONUS_PER_SECOND = 500;
+
+// speedrun.com. The game page, and the level records the page asks it for.
+var SPEEDRUN_API = "https://www.speedrun.com/api/v1/";
+var SPEEDRUN_GAME = "wolf3d";
+var SPEEDRUN_GAME_PAGE = "https://www.speedrun.com/wolf3d/levels";
+
+// The two records shown for each level. "category" must match the category name
+// on speedrun.com exactly (capital letters don't matter).
+var recordKinds = [
+    { title: "100% (all kills, secrets, treasure)", category: "100% (Death Incarnate)", estimateScore: true },
+    { title: "Fastest completion (Glitchless)", category: "Glitchless (Death Incarnate)", estimateScore: false }
+];
+
+// Words in speedrun.com's level names that tell the episodes apart,
+// e.g. "Trail of the Madman 10" is Episode 5, Floor 10.
+var episodeWords = { 1: /escape/i, 2: /eisenfaust/i, 3: /f[uü]hrer/i, 4: /dark secret/i, 5: /madman/i, 6: /confrontation/i };
+
+// Which floor holds the secret elevator. The wiki page for the secret level
+// says this ("Accessed from Episode 4, Floor 3"), so this list is only a backup
+// for when it doesn't. Fill in the other episodes if you need them.
+var secretEntryFloorBackup = { 1: 1, 2: 1, 4: 3 };
+
+// Image folder for each map. The image address is:
+// WIKI_IMAGE_BASE + folder + "/WOLF3D_" + code + ".PNG"
+// (the folder is worked out from the MD5 hash of the file name)
+var mapPaths = {
+    "E1M01": "d/d9",
+    "E1M02": "e/ea",
+    "E1M03": "e/eb",
+    "E1M04": "8/87",
+    "E1M05": "f/f9",
+    "E1M06": "7/7c",
+    "E1M07": "6/64",
+    "E1M08": "3/3e",
+    "E1M09": "f/f6",
+    "E1M10": "3/32",
+    "E2M01": "a/ad",
+    "E2M02": "2/20",
+    "E2M03": "d/d4",
+    "E2M04": "3/3a",
+    "E2M05": "d/d4",
+    "E2M06": "0/0c",
+    "E2M07": "5/57",
+    "E2M08": "b/b1",
+    "E2M09": "8/8c",
+    "E2M10": "c/c8",
+    "E3M01": "1/13",
+    "E3M02": "4/44",
+    "E3M03": "4/48",
+    "E3M04": "f/f4",
+    "E3M05": "2/2a",
+    "E3M06": "3/39",
+    "E3M07": "f/ff",
+    "E3M08": "d/df",
+    "E3M09": "a/a9",
+    "E3M10": "9/96",
+    "E4M01": "c/ca",
+    "E4M02": "d/d9",
+    "E4M03": "8/8f",
+    "E4M04": "5/58",
+    "E4M05": "e/e4",
+    "E4M06": "5/56",
+    "E4M07": "9/90",
+    "E4M08": "4/4e",
+    "E4M09": "1/13",
+    "E4M10": "1/1a",
+    "E5M01": "6/61",
+    "E5M02": "7/70",
+    "E5M03": "4/41",
+    "E5M04": "d/db",
+    "E5M05": "7/7b",
+    "E5M06": "d/d5",
+    "E5M07": "8/83",
+    "E5M08": "6/64",
+    "E5M09": "6/6e",
+    "E5M10": "9/9d",
+    "E6M01": "3/3e",
+    "E6M02": "2/21",
+    "E6M03": "7/7d",
+    "E6M04": "0/04",
+    "E6M05": "3/3b",
+    "E6M06": "7/7a",
+    "E6M07": "4/46",
+    "E6M08": "0/0c",
+    "E6M09": "7/71",
+    "E6M10": "e/e4",
+};
+
+// Steam guide section IDs. Fill these in using the console snippet.
+var steamSectionIds = {
+    "E1M02": "2388076",
+    "E1M03": "2388866",
+    "E1M04": "2388868",
+    "E1M05": "2388869",
+    "E2M10": "2389101",
+    "E3M04": "2389127"
+};
+
+// ---------------------------------------------------------------
+// VARIABLES
+// ---------------------------------------------------------------
+var levels = [];
+var episodeNames = ["One", "Two", "Three", "Four", "Five", "Six"];
+var wikiCache = {};        // remembers wiki results so each level is only fetched once
+var currentCode = "";      // the level currently on screen
+var currentIndex = 0;      // its position in the levels list
+var preloadedImages = {};  // keeps preloaded maps in memory so the browser reuses them
+var jsonpCounter = 0;      // gives each JSONP request its own function name
+var scoreCache = {};       // remembers each floor's "Highscore" numbers, by wiki page
+var speedrunBasics = null; // speedrun.com's game id, level list and category list (loaded once)
+var speedrunLoading = false;
+var speedrunWaiting = [];  // requests waiting for that first load to finish
+var recordCache = {};      // the records found for each level, by level code
+var levelFacts = {};       // highscore and par time read from each level's wiki table
+
+var select = document.getElementById("levelSelect");
+var mapImg = document.getElementById("mapImg");
+var mapMessage = document.getElementById("mapMessage");
+var wikiHyperlink = document.getElementById("wikiHyperlink");
+var steamHyperlink = document.getElementById("steamHyperlink");
+var strategyBox = document.getElementById("strategyBox");
+var wikiInfo = document.getElementById("wikiInfo");
+var quickLinks = document.getElementById("quickLinks");
+var lightbox = document.getElementById("lightbox");
+var lightboxImg = document.getElementById("lightboxImg");
+var previewContainer = document.getElementById("previewContainer");
+var prevBtn = document.getElementById("prevBtn");
+var nextBtn = document.getElementById("nextBtn");
+var levelTitle = document.getElementById("levelTitle");
+var zoomControls = document.querySelector(".zoom-controls");
+var zoomInBtn = document.getElementById("zoomInBtn");
+var zoomOutBtn = document.getElementById("zoomOutBtn");
+var zoomFitBtn = document.getElementById("zoomFitBtn");
+
+// ---------------------------------------------------------------
+// BUILDING THE LEVEL LIST, DROPDOWN AND QUICK LINKS
+// ---------------------------------------------------------------
+function buildLevels() {
+    let ep;
+    let fl;
+    let floorText;
+    let code;
+    let name;
+
+    for (ep = 1; ep <= 6; ep = ep + 1) {
+        for (fl = 1; fl <= 10; fl = fl + 1) {
+            if (fl < 10) {
+                floorText = "0" + fl;
+            } else {
+                floorText = "10";
+            }
+            code = "E" + ep + "M" + floorText;
+            name = "Episode " + episodeNames[ep - 1] + " - Floor " + fl;
+            if (fl === 9) {
+                name = name + " (Boss)";
+            }
+            if (fl === 10) {
+                name = name + " (Secret)";
+            }
+            levels.push({
+                code: code,
+                name: name,
+                episode: ep,
+                floor: fl,
+                wikiPage: "Episode_" + ep + "/Floor_" + fl
+            });
+        }
+    }
+}
+
+function buildDropdown() {
+    let i;
+    let option;
+
+    for (i = 0; i < levels.length; i = i + 1) {
+        option = document.createElement("option");
+        option.value = i;
+        option.textContent = levels[i].name;
+        select.appendChild(option);
+    }
+}
+
+function makeLinkHandler(index) {
+    return function (event) {
+        event.preventDefault();
+        select.value = index;
+        updateDisplay();
+        window.scrollTo(0, 0);
+    };
+}
+
+function buildQuickLinks() {
+    let ep;
+    let fl;
+    let row;
+    let label;
+    let link;
+    let separator;
+    let index;
+    let linkText;
+
+    for (ep = 1; ep <= 6; ep = ep + 1) {
+        row = document.createElement("div");
+        row.className = "quick-row";
+
+        label = document.createElement("span");
+        label.className = "episode-label";
+        label.textContent = "Episode " + episodeNames[ep - 1];
+        row.appendChild(label);
+
+        for (fl = 1; fl <= 10; fl = fl + 1) {
+            index = (ep - 1) * 10 + (fl - 1);
+            linkText = "Floor " + fl;
+            if (fl === 9) {
+                linkText = linkText + " (Boss)";
+            }
+            if (fl === 10) {
+                linkText = linkText + " (Secret)";
+            }
+
+            link = document.createElement("a");
+            link.href = "#";
+            link.textContent = linkText;
+            link.onclick = makeLinkHandler(index);
+            row.appendChild(link);
+
+            if (fl < 10) {
+                separator = document.createElement("span");
+                separator.textContent = " · ";
+                row.appendChild(separator);
+            }
+        }
+        quickLinks.appendChild(row);
+    }
+}
+
+// ---------------------------------------------------------------
+// SHOWING A LEVEL
+// ---------------------------------------------------------------
+function getMapImageUrl(code) {
+    let folder;
+    let url;
+
+    folder = mapPaths[code];
+    if (folder === undefined) {
+        url = "";
+    } else {
+        url = WIKI_IMAGE_BASE + folder + "/WOLF3D_" + code + ".PNG";
+    }
+    return url;
+}
+
+function updateDisplay() {
+    let index;
+    let level;
+    let imageUrl;
+    let steamId;
+
+    index = parseInt(select.value, 10);
+    level = levels[index];
+    currentCode = level.code;
+    currentIndex = index;
+    levelTitle.textContent = level.name;
+    document.title = level.name + " | Wolfenstein 3D Map Viewer";
+
+    // Links
+    wikiHyperlink.href = WIKI_PAGE_BASE + level.wikiPage;
+    steamId = steamSectionIds[level.code];
+    if (steamId) {
+        steamHyperlink.href = STEAM_GUIDE_URL + STEAM_HASH_PREFIX + steamId;
+    } else {
+        steamHyperlink.href = STEAM_GUIDE_URL;
+    }
+
+    // Map image
+    mapMessage.textContent = "";
+    imageUrl = getMapImageUrl(level.code);
+    if (imageUrl !== "") {
+        mapMessage.textContent = "Loading map...";
+        mapImg.src = imageUrl;
+        mapImg.alt = level.name + " Map Layout";
+    } else {
+        mapImg.src = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23222'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' fill='%23777' font-family='sans-serif' font-size='16'%3EMap missing%3C/text%3E%3C/svg%3E";
+        mapImg.alt = "No map for this level";
+    }
+
+    // Hand-written E4M02 warning
+    if (level.code === "E4M02") {
+        strategyBox.style.display = "block";
+    } else {
+        strategyBox.style.display = "none";
+    }
+
+    loadWikiInfo(level);
+    loadRecords(level);
+}
+
+mapImg.onerror = function () {
+    mapMessage.textContent = "Image not found: " + mapImg.src;
+};
+
+// When the current map has finished loading, quietly load the nearby ones
+// so the next click is instant.
+mapImg.onload = function () {
+    mapMessage.textContent = "";
+    preloadNearbyMaps(currentIndex);
+};
+
+function preloadMap(index) {
+    let level;
+    let url;
+    let image;
+
+    if (index >= 0 && index < levels.length) {
+        level = levels[index];
+        url = getMapImageUrl(level.code);
+        if (url !== "" && preloadedImages[level.code] === undefined) {
+            image = new Image();
+            image.src = url;
+            preloadedImages[level.code] = image;
+        }
+    }
+}
+
+function preloadNearbyMaps(index) {
+    preloadMap(index + 1);
+    preloadMap(index + 2);
+    preloadMap(index - 1);
+}
+
+// ---------------------------------------------------------------
+// WIKI STATS (fetched live from the Fandom API)
+// ---------------------------------------------------------------
+function escapeHtml(text) {
+    text = text.replace(/&/g, "&amp;");
+    text = text.replace(/</g, "&lt;");
+    text = text.replace(/>/g, "&gt;");
+    return text;
+}
+
+// Removes scripts, images, links and ALL attributes (except colspan/rowspan)
+// so the wiki content is safe to put into this page.
+// If keepWikiLinks is true, links to other wiki pages are kept (see buildIntroHtml).
+function stripAttributes(node) {
+    let j;
+    let attributeName;
+    let keep;
+
+    for (j = node.attributes.length - 1; j >= 0; j = j - 1) {
+        attributeName = node.attributes[j].name;
+        keep = false;
+        if (attributeName === "colspan" || attributeName === "rowspan") {
+            keep = true;
+        }
+        // any link still left at this point was approved in cleanElement
+        if (node.tagName === "A" && (attributeName === "href" || attributeName === "target" || attributeName === "rel")) {
+            keep = true;
+        }
+        if (keep === false) {
+            node.removeAttribute(attributeName);
+        }
+    }
+}
+
+function cleanElement(element, keepWikiLinks) {
+    let unwanted;
+    let links;
+    let all;
+    let href;
+    let i;
+
+    unwanted = element.querySelectorAll("script, style, img, figure, iframe, sup, .mw-editsection, .noprint");
+    for (i = 0; i < unwanted.length; i = i + 1) {
+        if (unwanted[i].parentNode) {
+            unwanted[i].parentNode.removeChild(unwanted[i]);
+        }
+    }
+
+    links = element.querySelectorAll("a");
+    for (i = 0; i < links.length; i = i + 1) {
+        href = links[i].getAttribute("href");
+        if (keepWikiLinks && href && href.indexOf("/wiki/") === 0) {
+            // keep this link, as a full address that opens in a new tab
+            links[i].setAttribute("href", WIKI_SITE + href);
+            links[i].setAttribute("target", "_blank");
+            links[i].setAttribute("rel", "noopener");
+        } else if (links[i].parentNode) {
+            links[i].parentNode.replaceChild(document.createTextNode(links[i].textContent), links[i]);
+        }
+    }
+
+    stripAttributes(element);
+    all = element.querySelectorAll("*");
+    for (i = 0; i < all.length; i = i + 1) {
+        stripAttributes(all[i]);
+    }
+    return element;
+}
+
+// The wiki's info box is a table with the class "infobox"
+// (Secrets, Treasure, Enemies, Highscore). We copy it and clean it.
+function buildInfoboxHtml(doc) {
+    let infobox;
+    let clone;
+    let headerCells;
+    let image;
+    let link;
+    let label;
+    let html;
+    let i;
+
+    html = "";
+    infobox = doc.querySelector("table.infobox");
+
+    if (infobox) {
+        clone = infobox.cloneNode(true);
+
+        // Some labels are only a small icon. Use the icon's name as the label instead.
+        headerCells = clone.querySelectorAll("th");
+        for (i = 0; i < headerCells.length; i = i + 1) {
+            if (headerCells[i].textContent.trim() === "") {
+                label = "";
+                image = headerCells[i].querySelector("img");
+                link = headerCells[i].querySelector("a");
+                if (image && image.getAttribute("alt")) {
+                    label = image.getAttribute("alt");
+                    label = label.replace(/\.(png|gif|jpg|jpeg|svg)$/i, "");
+                } else if (link && link.getAttribute("title")) {
+                    label = link.getAttribute("title");
+                }
+                headerCells[i].textContent = label;
+            }
+        }
+
+        cleanElement(clone);
+        html = clone.outerHTML;
+    }
+    return html;
+}
+
+// The first paragraph of the wiki page describes the level.
+// It always sits above the first heading, so we take the first paragraph
+// with text in it before that point (ignoring the stats table and contents box).
+function buildIntroHtml(doc) {
+    let root;
+    let headings;
+    let firstHeading;
+    let paragraphs;
+    let paragraph;
+    let clone;
+    let searching;
+    let pastHeading;
+    let html;
+    let i;
+
+    root = doc.querySelector(".mw-parser-output");
+    if (!root) {
+        root = doc.body;
+    }
+
+    // Find the first real heading (the "Contents" box has a heading too, so skip that)
+    firstHeading = null;
+    headings = root.querySelectorAll("h2, h3");
+    i = 0;
+    while (firstHeading === null && i < headings.length) {
+        if (!headings[i].closest(".toc, #toc")) {
+            firstHeading = headings[i];
+        }
+        i = i + 1;
+    }
+
+    // Look through the paragraphs until we find one that is usable
+    html = "";
+    searching = true;
+    paragraphs = root.querySelectorAll("p");
+    i = 0;
+    while (searching === true && i < paragraphs.length) {
+        paragraph = paragraphs[i];
+
+        pastHeading = false;
+        if (firstHeading !== null) {
+            if (firstHeading.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING) {
+                pastHeading = true;
+            }
+        }
+
+        if (pastHeading === true) {
+            // we have gone below the first heading, so there is no intro paragraph
+            searching = false;
+        } else if (!paragraph.closest("table, aside, .toc, #toc") && paragraph.textContent.trim() !== "") {
+            clone = paragraph.cloneNode(true);
+            cleanElement(clone, true);
+            html = clone.outerHTML;
+            searching = false;
+        }
+        i = i + 1;
+    }
+    return html;
+}
+
+function getHeadingLevel(node) {
+    let inner;
+    let level;
+
+    level = 0;
+    if (/^H[1-6]$/.test(node.tagName)) {
+        level = parseInt(node.tagName.charAt(1), 10);
+    } else if (node.classList.contains("mw-heading")) {
+        inner = node.querySelector("h1, h2, h3, h4, h5, h6");
+        if (inner) {
+            level = parseInt(inner.tagName.charAt(1), 10);
+        }
+    }
+    return level;
+}
+
+// Finds a heading whose text matches the pattern (e.g. Strategy, Secrets)
+// and collects everything underneath it until the next heading of the same size.
+function buildSectionHtml(doc, pattern) {
+    let root;
+    let headings;
+    let i;
+    let found;
+    let headingClone;
+    let headingText;
+    let startBlock;
+    let startLevel;
+    let node;
+    let nodeLevel;
+    let reachedNextSection;
+    let clone;
+    let html;
+
+    html = "";
+
+    root = doc.querySelector(".mw-parser-output");
+    if (!root) {
+        root = doc.body;
+    }
+
+    // Look for the heading, and stop as soon as it is found
+    headings = root.querySelectorAll("h2, h3");
+    found = null;
+    headingText = "";
+    i = 0;
+    while (found === null && i < headings.length) {
+        headingClone = headings[i].cloneNode(true);
+        cleanElement(headingClone);
+        headingText = headingClone.textContent.trim();
+        if (pattern.test(headingText)) {
+            found = headings[i];
+        }
+        i = i + 1;
+    }
+
+    if (found !== null) {
+        startBlock = found;
+        if (found.parentNode.classList && found.parentNode.classList.contains("mw-heading")) {
+            startBlock = found.parentNode;
+        }
+        startLevel = parseInt(found.tagName.charAt(1), 10);
+
+        html = "<h3>" + escapeHtml(headingText) + "</h3>";
+        node = startBlock.nextElementSibling;
+        reachedNextSection = false;
+        while (node && reachedNextSection === false) {
+            nodeLevel = getHeadingLevel(node);
+            if (nodeLevel > 0 && nodeLevel <= startLevel) {
+                reachedNextSection = true;
+            } else {
+                if (isLevelNavigation(node) === false && isLevelNavigationTitle(node) === false) {
+                    clone = node.cloneNode(true);
+                    removeLevelNavigation(clone);
+                    cleanElement(clone);
+                    html = html + clone.outerHTML;
+                }
+                node = node.nextElementSibling;
+            }
+        }
+    }
+    return html;
+}
+
+// The wiki ends many pages with a box listing every level. This page has its own
+// list of levels, so that box is left out. It is spotted by what it says.
+function isLevelNavigation(element) {
+    let text;
+
+    text = element.textContent;
+    return text.length < 2500 && /Episode\s+One/i.test(text) && /Episode\s+Two/i.test(text) && /Episode\s+Three/i.test(text) && /Floor\s*10/i.test(text);
+}
+
+function isLevelNavigationTitle(element) {
+    return /^\s*Wolfenstein 3D levels\s*$/i.test(element.textContent);
+}
+
+function removeLevelNavigation(root) {
+    let boxes;
+    let previous;
+    let i;
+
+    boxes = root.querySelectorAll("table, div");
+    for (i = 0; i < boxes.length; i = i + 1) {
+        if (root.contains(boxes[i]) && isLevelNavigation(boxes[i])) {
+            previous = boxes[i].previousElementSibling;
+            boxes[i].parentNode.removeChild(boxes[i]);
+            if (previous && isLevelNavigationTitle(previous)) {
+                previous.parentNode.removeChild(previous);
+            }
+        }
+    }
+}
+
+// Where the speedrun records go: straight after the stats table
+function getRecordsSlot() {
+    return wikiInfo.querySelector(".records-box");
+}
+
+function showWikiHtml(code, html) {
+    let slot;
+
+    // Ignore the result if the person has already moved to another level
+    if (code === currentCode) {
+        wikiInfo.innerHTML = html;
+        if (getRecordsSlot() === null) {
+            slot = document.createElement("div");
+            slot.className = "records-box";
+            wikiInfo.appendChild(slot);
+        }
+        rememberLevelFacts(code);
+        addScoreRows(code);
+        renderRecords(code);
+    }
+}
+
+function handleWikiData(code, data) {
+    let doc;
+    let html;
+
+    try {
+        if (!data.parse || !data.parse.text) {
+            showWikiHtml(code, "<p class='hint'>No wiki page found for this level.</p>");
+        } else {
+            doc = new DOMParser().parseFromString(data.parse.text["*"], "text/html");
+            html = buildIntroHtml(doc);
+            html = html + buildInfoboxHtml(doc);
+            html = html + "<div class='records-box'></div>";
+            html = html + buildSectionHtml(doc, /strateg/i);
+            html = html + buildSectionHtml(doc, /^secrets?/i);
+
+            if (html === "<div class='records-box'></div>") {
+                html = "<p class='hint'>Couldn't find stats on the wiki page. Use the wiki link above.</p>";
+            }
+            wikiCache[code] = html;
+            showWikiHtml(code, html);
+        }
+    } catch (error) {
+        console.log("Could not read the wiki page:", error);
+        showWikiHtml(code, "<p class='hint'>Couldn't read the wiki page (" + escapeHtml(String(error)) + ").</p>");
+    }
+}
+
+// Backup method. A normal fetch() can be refused by the browser's cross-site rules.
+// A <script> tag is allowed to load from another site, and the wiki's API can
+// answer in a form ("JSONP") that calls one of our functions with the data.
+function requestWikiDataJsonp(url, onSuccess, onFailure) {
+    let callbackName;
+    let script;
+    let timer;
+    let finished;
+
+    jsonpCounter = jsonpCounter + 1;
+    callbackName = "wikiJsonpCallback" + jsonpCounter;
+    finished = false;
+    script = document.createElement("script");
+
+    function finish() {
+        finished = true;
+        clearTimeout(timer);
+        if (script.parentNode) {
+            script.parentNode.removeChild(script);
+        }
+        window[callbackName] = function () {};
+    }
+
+    window[callbackName] = function (data) {
+        if (finished === false) {
+            finish();
+            onSuccess(data);
+        }
+    };
+
+    script.onerror = function () {
+        if (finished === false) {
+            finish();
+            onFailure();
+        }
+    };
+
+    timer = setTimeout(function () {
+        if (finished === false) {
+            finish();
+            onFailure();
+        }
+    }, 15000);
+
+    script.src = url + "&callback=" + callbackName;
+    document.head.appendChild(script);
+}
+
+// Asks the wiki for one page. Tries a normal fetch first, then the script-tag method.
+function requestWikiPage(wikiPage, onSuccess, onFailure) {
+    let params;
+
+    params = "?action=parse&prop=text&redirects=1&format=json&page=" + encodeURIComponent(wikiPage);
+
+    fetch(WIKI_API + params + "&origin=*")
+        .then(function (response) {
+            return response.json();
+        })
+        .then(
+            function (data) {
+                onSuccess(data);
+            },
+            function (error) {
+                console.log("fetch failed, trying JSONP instead:", error);
+                requestWikiDataJsonp(WIKI_API + params, onSuccess, onFailure);
+            }
+        );
+}
+
+function loadWikiInfo(level) {
+    let code;
+    let failMessage;
+
+    code = level.code;
+
+    if (wikiCache[code] !== undefined) {
+        showWikiHtml(code, wikiCache[code]);
+    } else {
+        wikiInfo.innerHTML = "<p class='hint'>Loading wiki stats...</p>";
+        failMessage = "<p class='hint'>Couldn't load wiki stats. Check your connection or ad blocker, or use the wiki link above.</p>";
+
+        requestWikiPage(
+            level.wikiPage,
+            function (data) {
+                handleWikiData(code, data);
+            },
+            function () {
+                console.log("JSONP failed too");
+                showWikiHtml(code, failMessage);
+            }
+        );
+    }
+}
+
+// ---------------------------------------------------------------
+// SCORE ROWS
+// Your score carries over from floor to floor, so every floor after Floor 1
+// starts with what you earned on the floors before it. These rows show that
+// score and the sums that lead to the score on screen.
+// The secret floor sits between the floor that holds its elevator and the
+// next floor, and it pays the same end-of-level bonuses as any other floor.
+// ---------------------------------------------------------------
+function formatScore(number) {
+    return number.toLocaleString("en-US");
+}
+
+// How the wiki labels the row with the highscores
+var HIGHSCORE_LABEL = /high\s*score|before\s*bonuses/i;
+
+// Finds the table row with a label cell matching the pattern (e.g. /accessed from/i).
+// Label cells are short, which keeps this from matching a big cell that holds a whole table.
+function findRowByLabel(root, pattern) {
+    let cells;
+    let row;
+    let i;
+
+    row = null;
+    cells = root.querySelectorAll("th, td");
+    i = 0;
+    while (row === null && i < cells.length) {
+        if (cells[i].textContent.length < 80 && pattern.test(cells[i].textContent)) {
+            row = cells[i].closest("tr");
+        }
+        i = i + 1;
+    }
+    return row;
+}
+
+// Reads the "Highscore (before bonuses)" row: one number per column, and how
+// many columns each number spans. The wiki can use either normal cells (td) or
+// header cells (th) for the numbers, so both are accepted. Everything after the
+// label cell counts as a number. Gives back null if the row isn't usable.
+function readHighscoreRow(root) {
+    let table;
+    let row;
+    let cell;
+    let digits;
+    let result;
+    let usable;
+    let labelSeen;
+    let i;
+
+    result = null;
+    table = root.querySelector("table.infobox");
+    if (table === null) {
+        table = root;
+    }
+
+    row = findRowByLabel(table, HIGHSCORE_LABEL);
+    if (row !== null) {
+        result = { row: row, values: [], spans: [] };
+        usable = true;
+        labelSeen = false;
+        for (i = 0; i < row.children.length; i = i + 1) {
+            cell = row.children[i];
+            if (cell.tagName === "TD" || cell.tagName === "TH") {
+                if (labelSeen === false && HIGHSCORE_LABEL.test(cell.textContent)) {
+                    labelSeen = true;
+                } else {
+                    digits = cell.textContent.replace(/[^0-9]/g, "");
+                    if (digits === "") {
+                        usable = false;
+                    }
+                    result.values.push(parseInt(digits, 10));
+                    result.spans.push(parseInt(cell.getAttribute("colspan") || "1", 10));
+                }
+            }
+        }
+        if (usable === false || labelSeen === false || result.values.length === 0) {
+            result = null;
+        }
+    }
+    return result;
+}
+
+// Reads "Accessed from Episode 4, Floor 3" from a secret level's info box.
+// Gives back the floor number, or 0 if neither the wiki nor the backup list knows.
+function findEntryFloor(root, episode) {
+    let row;
+    let match;
+    let floor;
+
+    floor = 0;
+    row = findRowByLabel(root, /accessed\s*from/i);
+    if (row !== null) {
+        match = row.textContent.match(/Floor\s*(\d+)/i);
+        if (match) {
+            floor = parseInt(match[1], 10);
+        }
+    }
+    if (floor === 0 && secretEntryFloorBackup[episode] !== undefined) {
+        floor = secretEntryFloorBackup[episode];
+    }
+    return floor;
+}
+
+// Gets one floor's highscore numbers (from the cache if we already have them).
+// For a secret floor it also works out which floor holds the elevator to it.
+function loadFloorInfo(episode, floor, onDone) {
+    let wikiPage;
+
+    wikiPage = "Episode_" + episode + "/Floor_" + floor;
+
+    if (scoreCache[wikiPage] !== undefined) {
+        onDone(scoreCache[wikiPage]);
+    } else {
+        requestWikiPage(
+            wikiPage,
+            function (data) {
+                let doc;
+                let scores;
+                let info;
+
+                info = null;
+                try {
+                    if (data.parse && data.parse.text) {
+                        doc = new DOMParser().parseFromString(data.parse.text["*"], "text/html");
+                        scores = readHighscoreRow(doc);
+                        if (scores !== null) {
+                            info = { values: scores.values, entryFloor: 0 };
+                            if (floor === 10) {
+                                info.entryFloor = findEntryFloor(doc, episode);
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.log("Could not read " + wikiPage + ":", error);
+                }
+
+                if (info !== null) {
+                    scoreCache[wikiPage] = info;
+                }
+                onDone(info);
+            },
+            function () {
+                onDone(null);
+            }
+        );
+    }
+}
+
+// Loads a list of floors of one episode. Calls onDone with a list of results
+// in the same order, or null if any floor couldn't be loaded.
+function loadFloors(episode, floorList, onDone) {
+    let results;
+    let remaining;
+    let failed;
+    let i;
+
+    results = [];
+    remaining = floorList.length;
+    failed = false;
+
+    function makeFloorHandler(slot) {
+        return function (info) {
+            if (info === null) {
+                failed = true;
+            }
+            results[slot] = info;
+            remaining = remaining - 1;
+            if (remaining === 0) {
+                if (failed === true) {
+                    onDone(null);
+                } else {
+                    onDone(results);
+                }
+            }
+        };
+    }
+
+    if (remaining === 0) {
+        onDone(results);
+    } else {
+        for (i = 0; i < floorList.length; i = i + 1) {
+            loadFloorInfo(episode, floorList[i], makeFloorHandler(i));
+        }
+    }
+}
+
+// The floors played before this one, in order. Floor 10 stands for the secret
+// floor: it comes straight after the floor that holds its elevator.
+// On the secret floor itself, only the floors up to that elevator count.
+// If the elevator floor isn't known (entryFloor 0) the secret floor is left out.
+function computeRoute(level, entryFloor, includeSecret) {
+    let route;
+    let lastFloor;
+    let fl;
+
+    route = [];
+    if (level.floor === 10) {
+        lastFloor = entryFloor;
+    } else {
+        lastFloor = level.floor - 1;
+    }
+
+    for (fl = 1; fl <= lastFloor; fl = fl + 1) {
+        route.push(fl);
+        if (level.floor !== 10 && includeSecret === true && fl === entryFloor) {
+            route.push(10);
+        }
+    }
+    return route;
+}
+
+// The sets of rows to show. Floors played after the secret elevator get two:
+// one for people who took the secret exit, one for people who skipped it.
+// Every other floor gets one, because the secret floor either hasn't come up
+// yet, or this is the secret floor.
+function chooseScenarios(level, entryFloor) {
+    let scenarios;
+
+    scenarios = [];
+    if (level.floor !== 10 && entryFloor > 0 && level.floor > entryFloor) {
+        scenarios.push({ heading: "If you took the secret exit", route: computeRoute(level, entryFloor, true) });
+        scenarios.push({ heading: "If you skipped the secret floor", route: computeRoute(level, entryFloor, false) });
+    } else {
+        scenarios.push({ heading: null, route: computeRoute(level, entryFloor, true) });
+    }
+    return scenarios;
+}
+
+// Every floor that any of the scenarios needs, each listed once
+function collectFloors(scenarios) {
+    let seen;
+    let list;
+    let route;
+    let i;
+    let j;
+
+    seen = {};
+    list = [];
+    for (i = 0; i < scenarios.length; i = i + 1) {
+        route = scenarios[i].route;
+        for (j = 0; j < route.length; j = j + 1) {
+            if (seen[route[j]] === undefined) {
+                seen[route[j]] = true;
+                list.push(route[j]);
+            }
+        }
+    }
+    return list;
+}
+
+function describeRoute(route) {
+    let regular;
+    let hasSecret;
+    let text;
+    let i;
+
+    regular = 0;
+    hasSecret = false;
+    for (i = 0; i < route.length; i = i + 1) {
+        if (route[i] === 10) {
+            hasSecret = true;
+        } else {
+            regular = regular + 1;
+        }
+    }
+
+    if (regular === 1) {
+        text = "Floor 1";
+    } else {
+        text = "Floors 1-" + regular;
+    }
+    if (hasSecret === true) {
+        text = text + " + secret floor";
+    }
+    return text;
+}
+
+// Picks the number for one difficulty column. Some pages give one number
+// for every difficulty, so a list with a single number is used for all.
+function numberForColumn(values, column, columnCount) {
+    let result;
+
+    result = NaN;
+    if (values.length === columnCount) {
+        result = values[column];
+    } else if (values.length === 1) {
+        result = values[0];
+    }
+    return result;
+}
+
+function makeScoreRow(labelText, spans, mainTexts, mathTexts) {
+    let row;
+    let label;
+    let cell;
+    let main;
+    let math;
+    let i;
+
+    row = document.createElement("tr");
+    row.className = "score-row";
+
+    label = document.createElement("th");
+    label.textContent = labelText;
+    row.appendChild(label);
+
+    for (i = 0; i < mainTexts.length; i = i + 1) {
+        cell = document.createElement("td");
+        if (spans[i] > 1) {
+            cell.setAttribute("colspan", spans[i]);
+        }
+        main = document.createElement("strong");
+        main.textContent = mainTexts[i];
+        cell.appendChild(main);
+        math = document.createElement("span");
+        math.className = "score-math";
+        math.textContent = mathTexts[i];
+        cell.appendChild(math);
+        row.appendChild(cell);
+    }
+    return row;
+}
+
+function makeScoreMessageRow(labelText, message, columnCount) {
+    let row;
+    let label;
+    let cell;
+
+    row = document.createElement("tr");
+    row.className = "score-row";
+    label = document.createElement("th");
+    label.textContent = labelText;
+    row.appendChild(label);
+    cell = document.createElement("td");
+    cell.setAttribute("colspan", columnCount);
+    cell.className = "score-note";
+    cell.textContent = message;
+    row.appendChild(cell);
+    return row;
+}
+
+function showScoreMessage(code, loadingRow, message) {
+    if (code === currentCode) {
+        loadingRow.lastChild.textContent = message;
+    }
+}
+
+// Builds the three rows for one route. Gives back the rows, or valid: false
+// if the difficulty columns of the wiki pages don't line up.
+function buildScenarioRows(level, here, route, infoByFloor) {
+    let columnCount;
+    let column;
+    let routeIndex;
+    let value;
+    let rawSum;
+    let bonus;
+    let thisFloorBonus;
+    let carriedIn;
+    let cleared;
+    let afterBonus;
+    let carriedTexts;
+    let carriedMath;
+    let clearedTexts;
+    let clearedMath;
+    let afterTexts;
+    let afterMath;
+    let carriedLabel;
+    let rows;
+    let valid;
+    let i;
+
+    columnCount = here.values.length;
+
+    // 30,000 for each regular floor played, 15,000 for the secret floor
+    bonus = 0;
+    for (i = 0; i < route.length; i = i + 1) {
+        if (route[i] === 10) {
+            bonus = bonus + SECRET_FLOOR_BONUS;
+        } else {
+            bonus = bonus + PERFECT_BONUS_PER_FLOOR;
+        }
+    }
+    if (level.floor === 10) {
+        thisFloorBonus = SECRET_FLOOR_BONUS;
+    } else {
+        thisFloorBonus = PERFECT_BONUS_PER_FLOOR;
+    }
+
+    carriedTexts = [];
+    carriedMath = [];
+    clearedTexts = [];
+    clearedMath = [];
+    afterTexts = [];
+    afterMath = [];
+    valid = true;
+
+    for (column = 0; column < columnCount; column = column + 1) {
+        rawSum = 0;
+        for (routeIndex = 0; routeIndex < route.length; routeIndex = routeIndex + 1) {
+            value = numberForColumn(infoByFloor[route[routeIndex]].values, column, columnCount);
+            if (isNaN(value)) {
+                valid = false;
+            } else {
+                rawSum = rawSum + value;
+            }
+        }
+        carriedIn = rawSum + bonus;
+        cleared = carriedIn + here.values[column];
+        afterBonus = cleared + thisFloorBonus;
+
+        carriedTexts.push(formatScore(carriedIn));
+        if (route.length === 0) {
+            carriedMath.push("start of the episode");
+        } else {
+            carriedMath.push(formatScore(rawSum) + " + " + formatScore(bonus));
+        }
+        clearedTexts.push(formatScore(cleared));
+        clearedMath.push(formatScore(carriedIn) + " + " + formatScore(here.values[column]));
+        afterTexts.push(formatScore(afterBonus));
+        afterMath.push(formatScore(cleared) + " + " + formatScore(thisFloorBonus));
+    }
+
+    if (route.length === 0) {
+        carriedLabel = "Carried in (new game)";
+    } else {
+        carriedLabel = "Carried in (" + describeRoute(route) + ")";
+    }
+
+    rows = [
+        makeScoreRow(carriedLabel, here.spans, carriedTexts, carriedMath),
+        makeScoreRow("Score once this floor is cleared", here.spans, clearedTexts, clearedMath)
+    ];
+    // The boss floor ends the episode with no end-of-level tally, so it has no bonuses
+    if (level.floor !== 9) {
+        rows.push(makeScoreRow("After this floor's bonuses", here.spans, afterTexts, afterMath));
+    }
+
+    return { valid: valid, rows: rows };
+}
+
+function makeScoreHeadingRow(text, columnsInRow) {
+    let row;
+    let cell;
+
+    row = document.createElement("tr");
+    row.className = "score-heading";
+    cell = document.createElement("th");
+    cell.setAttribute("colspan", columnsInRow);
+    cell.textContent = text;
+    row.appendChild(cell);
+    return row;
+}
+
+// Works out the sums and swaps the "Loading" row for the real rows
+function fillScoreRows(code, level, here, scenarios, infoByFloor, loadingRow, secretLeftOut) {
+    let built;
+    let allRows;
+    let valid;
+    let columnsInRow;
+    let noteText;
+    let note;
+    let noteCell;
+    let parent;
+    let i;
+
+    columnsInRow = 1;
+    for (i = 0; i < here.spans.length; i = i + 1) {
+        columnsInRow = columnsInRow + here.spans[i];
+    }
+
+    valid = true;
+    allRows = [];
+    for (i = 0; i < scenarios.length; i = i + 1) {
+        built = buildScenarioRows(level, here, scenarios[i].route, infoByFloor);
+        if (built.valid === false) {
+            valid = false;
+        }
+        if (scenarios[i].heading !== null) {
+            allRows.push(makeScoreHeadingRow(scenarios[i].heading, columnsInRow));
+        }
+        allRows = allRows.concat(built.rows);
+    }
+
+    parent = loadingRow.parentNode;
+    if (code === currentCode && parent !== null) {
+        if (valid === false) {
+            parent.insertBefore(
+                makeScoreMessageRow("Score sums", "The difficulty columns on the wiki pages don't line up, so no sum is shown.", here.values.length),
+                loadingRow
+            );
+        } else {
+            for (i = 0; i < allRows.length; i = i + 1) {
+                parent.insertBefore(allRows[i], loadingRow);
+            }
+
+            noteText = "Assumes 100% kills, secrets and treasure on every regular floor (+30,000 each). The secret floor pays a flat 15,000 instead, with no percentages or time bonus. Time bonuses (500 per second under a floor's par time) depend on how fast you were, so they are not included: your own score minus the figure here is what they added. \"Once this floor is cleared\" is the score on screen before you leave; \"After this floor's bonuses\" is what the next floor starts with.";
+            if (level.floor === 9) {
+                noteText = noteText + " The boss floor has no end-of-level tally, so there is no bonus row for it.";
+            }
+            if (secretLeftOut === true) {
+                noteText = noteText + " The secret floor is not included because the wiki doesn't say which floor leads to it.";
+            }
+            note = document.createElement("tr");
+            note.className = "score-row";
+            noteCell = document.createElement("td");
+            noteCell.setAttribute("colspan", columnsInRow);
+            noteCell.className = "score-note";
+            noteCell.textContent = noteText;
+            note.appendChild(noteCell);
+            parent.insertBefore(note, loadingRow);
+        }
+        parent.removeChild(loadingRow);
+    }
+}
+
+function loadScenariosAndFill(code, level, here, entryFloor, loadingRow) {
+    let scenarios;
+    let floorList;
+    let secretLeftOut;
+
+    scenarios = chooseScenarios(level, entryFloor);
+    floorList = collectFloors(scenarios);
+    secretLeftOut = (entryFloor === 0 && level.floor >= 2 && level.floor !== 10);
+
+    loadFloors(level.episode, floorList, function (infos) {
+        let infoByFloor;
+        let i;
+
+        if (infos === null) {
+            showScoreMessage(code, loadingRow, "Couldn't load the earlier floors from the wiki, so no sum is shown.");
+        } else {
+            infoByFloor = {};
+            for (i = 0; i < floorList.length; i = i + 1) {
+                infoByFloor[floorList[i]] = infos[i];
+            }
+            fillScoreRows(code, level, here, scenarios, infoByFloor, loadingRow, secretLeftOut);
+        }
+    });
+}
+
+// Called every time wiki info is shown
+function addScoreRows(code) {
+    let level;
+    let here;
+    let loadingRow;
+    let hint;
+
+    level = levels[currentIndex];
+
+    if (level.code === code) {
+        here = readHighscoreRow(wikiInfo);
+        if (here === null) {
+            if (wikiInfo.querySelector("table") !== null) {
+                hint = document.createElement("p");
+                hint.className = "hint";
+                hint.textContent = "Couldn't read the Highscore row in the wiki table, so no score sums are shown.";
+                wikiInfo.appendChild(hint);
+            }
+        } else {
+            loadingRow = makeScoreMessageRow("Score sums", "Loading the earlier floors...", here.values.length);
+            here.row.parentNode.insertBefore(loadingRow, here.row.nextSibling);
+
+            if (level.floor === 1) {
+                // Nothing comes before Floor 1, so there is nothing to look up
+                loadScenariosAndFill(code, level, here, 0, loadingRow);
+            } else {
+                // The secret floor's wiki page says which floor holds its elevator
+                loadFloors(level.episode, [10], function (secretInfos) {
+                    let entryFloor;
+
+                    entryFloor = 0;
+                    if (secretInfos !== null) {
+                        entryFloor = secretInfos[0].entryFloor;
+                    }
+
+                    if (entryFloor === 0 && level.floor === 10) {
+                        showScoreMessage(code, loadingRow, "Couldn't find which floor leads to this secret floor, so no sum is shown.");
+                    } else {
+                        loadScenariosAndFill(code, level, here, entryFloor, loadingRow);
+                    }
+                });
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------
+// SPEEDRUN RECORDS (speedrun.com)
+// For each level, the fastest 100% run and the fastest any% run, both on
+// "I am Death Incarnate". speedrun.com ranks by time only, so the score of the
+// 100% run is worked out from the wiki's numbers and marked as an estimate.
+// ---------------------------------------------------------------
+function fetchSpeedrunJson(path, onSuccess, onFailure) {
+    fetch(SPEEDRUN_API + path)
+        .then(function (response) {
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+            return response.json();
+        })
+        .then(
+            function (json) {
+                onSuccess(json);
+            },
+            function (error) {
+                console.log("speedrun.com request failed:", path, error);
+                onFailure();
+            }
+        );
+}
+
+// Loads the game's level and category lists once, then calls whoever is waiting
+function loadSpeedrunBasics(onReady, onFail) {
+    if (speedrunBasics !== null) {
+        onReady();
+    } else {
+        speedrunWaiting.push({ ok: onReady, fail: onFail });
+        if (speedrunLoading === false) {
+            speedrunLoading = true;
+            fetchSpeedrunJson(
+                "games/" + SPEEDRUN_GAME + "?embed=levels,categories",
+                function (json) {
+                    let waiting;
+                    let i;
+
+                    speedrunLoading = false;
+                    try {
+                        speedrunBasics = {
+                            id: json.data.id,
+                            levels: json.data.levels.data,
+                            categories: json.data.categories.data
+                        };
+                    } catch (error) {
+                        console.log("Unexpected speedrun.com answer:", error);
+                    }
+                    waiting = speedrunWaiting;
+                    speedrunWaiting = [];
+                    for (i = 0; i < waiting.length; i = i + 1) {
+                        if (speedrunBasics !== null) {
+                            waiting[i].ok();
+                        } else {
+                            waiting[i].fail();
+                        }
+                    }
+                },
+                function () {
+                    let waiting;
+                    let i;
+
+                    speedrunLoading = false;
+                    waiting = speedrunWaiting;
+                    speedrunWaiting = [];
+                    for (i = 0; i < waiting.length; i = i + 1) {
+                        waiting[i].fail();
+                    }
+                }
+            );
+        }
+    }
+}
+
+// Finds our level in speedrun.com's list. Their names look like
+// "Escape from Castle Wolfenstein 1"; the "(Secret Exit)" versions are skipped.
+function findSpeedrunLevel(level) {
+    let found;
+    let list;
+    let name;
+    let match;
+    let i;
+
+    found = null;
+    list = speedrunBasics.levels;
+    for (i = 0; i < list.length; i = i + 1) {
+        name = list[i].name;
+        if (found === null && name.indexOf("(") === -1 && episodeWords[level.episode].test(name)) {
+            match = name.match(/(\d+)\s*$/);
+            if (match && parseInt(match[1], 10) === level.floor) {
+                found = list[i];
+            }
+        }
+    }
+    return found;
+}
+
+function findSpeedrunCategory(name) {
+    let found;
+    let list;
+    let i;
+
+    found = null;
+    list = speedrunBasics.categories;
+    for (i = 0; i < list.length; i = i + 1) {
+        if (found === null && list[i].type === "per-level" && list[i].name.trim().toLowerCase() === name.toLowerCase()) {
+            found = list[i];
+        }
+    }
+    return found;
+}
+
+function getPlayerName(run, playersData) {
+    let names;
+    let i;
+    let j;
+
+    names = [];
+    for (i = 0; i < run.players.length; i = i + 1) {
+        if (run.players[i].rel === "guest") {
+            names.push(run.players[i].name);
+        } else {
+            names.push("unknown player");
+            for (j = 0; j < playersData.length; j = j + 1) {
+                if (playersData[j].id === run.players[i].id) {
+                    if (playersData[j].names) {
+                        names[i] = playersData[j].names.international;
+                    } else {
+                        names[i] = playersData[j].name;
+                    }
+                }
+            }
+        }
+    }
+    return names.join(", ");
+}
+
+// Asks speedrun.com for the number one run of one category on one level
+function loadOneRecord(srLevel, kind, onDone) {
+    let category;
+
+    category = findSpeedrunCategory(kind.category);
+    if (category === null) {
+        onDone({ kind: kind, state: "nocategory" });
+    } else {
+        fetchSpeedrunJson(
+            "leaderboards/" + speedrunBasics.id + "/level/" + srLevel.id + "/" + category.id + "?top=1&embed=players",
+            function (json) {
+                let result;
+                let entry;
+
+                result = { kind: kind, state: "norun" };
+                try {
+                    if (json.data.runs.length > 0) {
+                        entry = json.data.runs[0].run;
+                        result = {
+                            kind: kind,
+                            state: "ok",
+                            seconds: entry.times.primary_t,
+                            player: getPlayerName(entry, json.data.players.data),
+                            link: entry.weblink
+                        };
+                    }
+                } catch (error) {
+                    console.log("Unexpected leaderboard answer:", error);
+                    result = { kind: kind, state: "failed" };
+                }
+                onDone(result);
+            },
+            function () {
+                onDone({ kind: kind, state: "failed" });
+            }
+        );
+    }
+}
+
+function loadRecords(level) {
+    let code;
+    let existing;
+
+    code = level.code;
+    existing = recordCache[code];
+
+    if (existing !== undefined && existing.state !== "unreachable") {
+        // already loaded, or on its way
+        renderRecords(code);
+    } else {
+        recordCache[code] = { state: "loading" };
+        renderRecords(code);
+
+        loadSpeedrunBasics(
+            function () {
+                let srLevel;
+                let results;
+                let remaining;
+
+                srLevel = findSpeedrunLevel(level);
+                if (srLevel === null) {
+                    recordCache[code] = { state: "nolevel" };
+                    renderRecords(code);
+                } else {
+                    results = [];
+                    remaining = recordKinds.length;
+                    recordKinds.forEach(function (kind, slot) {
+                        loadOneRecord(srLevel, kind, function (result) {
+                            results[slot] = result;
+                            remaining = remaining - 1;
+                            if (remaining === 0) {
+                                recordCache[code] = { state: "ok", link: srLevel.weblink, results: results };
+                                renderRecords(code);
+                            }
+                        });
+                    });
+                }
+            },
+            function () {
+                // remembered as unreachable, so the next visit to this level tries again
+                recordCache[code] = { state: "unreachable" };
+                renderRecords(code);
+            }
+        );
+    }
+}
+
+function showRecordsMessage(text, linkUrl) {
+    let slot;
+    let p;
+    let a;
+
+    slot = getRecordsSlot();
+    if (slot !== null) {
+        slot.textContent = "";
+        p = document.createElement("p");
+        p.className = "hint";
+        p.textContent = text + " ";
+        if (linkUrl !== null) {
+            a = document.createElement("a");
+            a.href = linkUrl;
+            a.target = "_blank";
+            a.textContent = "Open speedrun.com";
+            p.appendChild(a);
+        }
+        slot.appendChild(p);
+    }
+}
+
+// Reads the Death Incarnate highscore and the par time from the wiki table that is on screen
+function rememberLevelFacts(code) {
+    let here;
+    let parRow;
+    let match;
+    let facts;
+
+    facts = { highscore: null, parSeconds: null };
+    here = readHighscoreRow(wikiInfo);
+    if (here !== null) {
+        // Death Incarnate is the last column
+        facts.highscore = here.values[here.values.length - 1];
+    }
+    parRow = findRowByLabel(wikiInfo, /par\s*time/i);
+    if (parRow !== null) {
+        match = parRow.textContent.match(/(\d+)\s*:\s*(\d{2})/);
+        if (match) {
+            facts.parSeconds = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+        }
+    }
+    levelFacts[code] = facts;
+}
+
+// The level score of a perfect run: the highscore, plus the 100% bonuses, plus
+// 500 for every second under par. Whole seconds, like the in-game clock, so it
+// can be a few hundred points out. Gives back null if it can't be worked out.
+function estimateLevelScore(level, facts, seconds) {
+    let result;
+    let secondsUnderPar;
+    let timeBonus;
+
+    result = null;
+    if (facts !== undefined && facts.highscore !== null) {
+        if (level.floor === 10) {
+            result = {
+                total: facts.highscore + SECRET_FLOOR_BONUS,
+                math: formatScore(facts.highscore) + " + " + formatScore(SECRET_FLOOR_BONUS)
+            };
+        } else if (level.floor !== 9 && facts.parSeconds !== null) {
+            secondsUnderPar = Math.max(0, facts.parSeconds - Math.floor(seconds));
+            timeBonus = secondsUnderPar * TIME_BONUS_PER_SECOND;
+            result = {
+                total: facts.highscore + PERFECT_BONUS_PER_FLOOR + timeBonus,
+                math: formatScore(facts.highscore) + " + " + formatScore(PERFECT_BONUS_PER_FLOOR) + " + " + formatScore(timeBonus)
+            };
+        }
+    }
+    return result;
+}
+
+function formatRunTime(totalSeconds) {
+    let total;
+    let minutes;
+    let seconds;
+    let secondsText;
+
+    total = Math.round(totalSeconds * 1000) / 1000;
+    minutes = Math.floor(total / 60);
+    seconds = total - minutes * 60;
+    if (seconds % 1 === 0) {
+        secondsText = String(seconds);
+    } else {
+        secondsText = seconds.toFixed(3).replace(/0+$/, "");
+    }
+    if (seconds < 10) {
+        secondsText = "0" + secondsText;
+    }
+    return minutes + ":" + secondsText;
+}
+
+function makeRecordCell(tag, text, className) {
+    let cell;
+
+    cell = document.createElement(tag);
+    cell.textContent = text;
+    if (className) {
+        cell.className = className;
+    }
+    return cell;
+}
+
+// Draws the records table for a level (called when the records arrive, and
+// again when the wiki numbers needed for the score estimate arrive)
+function renderRecords(code) {
+    let slot;
+    let data;
+    let level;
+    let heading;
+    let table;
+    let headRow;
+    let row;
+    let result;
+    let cell;
+    let link;
+    let score;
+    let math;
+    let note;
+    let noteLink;
+    let i;
+
+    slot = getRecordsSlot();
+    data = recordCache[code];
+    if (code === currentCode && slot !== null && data !== undefined) {
+        level = levels[currentIndex];
+        slot.textContent = "";
+
+        if (data.state === "loading") {
+            showRecordsMessage("Loading speedrun records...", null);
+        } else if (data.state === "unreachable") {
+            showRecordsMessage("Couldn't reach speedrun.com, so no records are shown.", SPEEDRUN_GAME_PAGE);
+        } else if (data.state === "nolevel") {
+            showRecordsMessage("speedrun.com has no separate records for this level.", SPEEDRUN_GAME_PAGE);
+        } else {
+            heading = document.createElement("h3");
+            heading.textContent = "Speedrun records: I am Death Incarnate";
+            slot.appendChild(heading);
+
+            table = document.createElement("table");
+            headRow = document.createElement("tr");
+            headRow.appendChild(makeRecordCell("th", "Record"));
+            headRow.appendChild(makeRecordCell("th", "Time"));
+            headRow.appendChild(makeRecordCell("th", "Player"));
+            headRow.appendChild(makeRecordCell("th", "Level score"));
+            table.appendChild(headRow);
+
+            for (i = 0; i < data.results.length; i = i + 1) {
+                result = data.results[i];
+                row = document.createElement("tr");
+                row.appendChild(makeRecordCell("th", result.kind.title));
+
+                if (result.state === "ok") {
+                    cell = document.createElement("td");
+                    cell.className = "rec-time";
+                    link = document.createElement("a");
+                    link.href = result.link;
+                    link.target = "_blank";
+                    link.textContent = formatRunTime(result.seconds);
+                    cell.appendChild(link);
+                    row.appendChild(cell);
+                    row.appendChild(makeRecordCell("td", result.player));
+
+                    cell = document.createElement("td");
+                    if (result.kind.estimateScore === true) {
+                        score = estimateLevelScore(level, levelFacts[code], result.seconds);
+                        if (score !== null) {
+                            cell.textContent = "≈ " + formatScore(score.total);
+                            math = document.createElement("span");
+                            math.className = "score-math";
+                            math.textContent = score.math;
+                            cell.appendChild(math);
+                        } else {
+                            cell.textContent = "-";
+                        }
+                    } else {
+                        cell.textContent = "not tracked";
+                    }
+                    row.appendChild(cell);
+                } else {
+                    cell = makeRecordCell("td", "");
+                    cell.setAttribute("colspan", 3);
+                    if (result.state === "norun") {
+                        cell.textContent = "No run yet";
+                    } else if (result.state === "nocategory") {
+                        cell.textContent = "No \"" + result.kind.category + "\" category found on speedrun.com";
+                    } else {
+                        cell.textContent = "Couldn't load this record";
+                    }
+                    row.appendChild(cell);
+                }
+                table.appendChild(row);
+            }
+            slot.appendChild(table);
+
+            note = document.createElement("p");
+            note.className = "rec-note";
+            note.textContent = "From speedrun.com, where time is the only thing ranked. The score of a 100% run is an estimate: the floor's highscore, plus 30,000 for the 100% bonuses, plus 500 per second under par (the secret floor has a flat 15,000 instead). Glitchless runs are about speed and don't collect everything, so their score can't be worked out. ";
+            noteLink = document.createElement("a");
+            noteLink.href = data.link;
+            noteLink.target = "_blank";
+            noteLink.textContent = "All categories and difficulties for this level";
+            note.appendChild(noteLink);
+            slot.appendChild(note);
+        }
+    }
+}
+
+// ---------------------------------------------------------------
+// MAP ZOOM
+// Click the map to open it fitted to the screen. Once it is open: scroll,
+// pinch or use the + / - buttons to zoom further, drag to move around, and
+// click (or tap) without dragging to close it again.
+// ---------------------------------------------------------------
+var SCREEN_FILL = 0.96;      // how much of the screen the fitted map fills
+var MAX_EXTRA_ZOOM = 8;      // how far past "fit to screen" you can zoom
+var DRAG_SLOP = 6;           // pixels a click may wobble before it counts as a drag
+var zoom = { scale: 1, fit: 1, x: 0, y: 0 };
+var activePointers = {};     // fingers or mouse currently down, by pointer id
+var pointerCount = 0;
+var gesture = { clickCloses: true, moved: false, multi: false, downX: 0, downY: 0, lastX: 0, lastY: 0, lastDistance: 0, lastMidX: 0, lastMidY: 0 };
+
+// The zoom buttons show for 5 seconds after the map opens, and come back while the
+// mouse is near the bottom of the screen (on a touch screen: tap near the bottom edge).
+var CONTROLS_HIDE_MS = 5000;
+var BOTTOM_ZONE = 140;       // pixels from the bottom edge that count as "near the buttons"
+var controlsTimer = null;
+var pointerNearBottom = false;
+
+function restartControlsTimer() {
+    clearTimeout(controlsTimer);
+    controlsTimer = setTimeout(function () {
+        if (pointerNearBottom === false) {
+            zoomControls.classList.add("hidden");
+        }
+    }, CONTROLS_HIDE_MS);
+}
+
+function showZoomControls() {
+    zoomControls.classList.remove("hidden");
+    restartControlsTimer();
+}
+
+function onZoomHover(e) {
+    let near;
+
+    if (e.pointerType === "mouse") {
+        near = (e.clientY > lightbox.clientHeight - BOTTOM_ZONE);
+        if (near === true) {
+            pointerNearBottom = true;
+            showZoomControls();
+        } else if (pointerNearBottom === true) {
+            pointerNearBottom = false;
+            restartControlsTimer();
+        }
+    }
+}
+
+function isZoomOpen() {
+    return lightbox.classList.contains("open");
+}
+
+// The size the map has to fit into, and the zoom that makes it fit
+function computeFit() {
+    let viewWidth;
+    let viewHeight;
+
+    viewWidth = lightbox.clientWidth;
+    viewHeight = lightbox.clientHeight;
+    if (lightboxImg.naturalWidth > 0 && lightboxImg.naturalHeight > 0) {
+        zoom.fit = Math.min(viewWidth * SCREEN_FILL / lightboxImg.naturalWidth, viewHeight * SCREEN_FILL / lightboxImg.naturalHeight);
+    }
+}
+
+// Keeps the map on screen: centred when it is smaller than the screen,
+// and not dragged past its own edges when it is bigger
+function clampZoomPosition() {
+    let viewWidth;
+    let viewHeight;
+    let width;
+    let height;
+
+    viewWidth = lightbox.clientWidth;
+    viewHeight = lightbox.clientHeight;
+    width = lightboxImg.naturalWidth * zoom.scale;
+    height = lightboxImg.naturalHeight * zoom.scale;
+
+    if (width <= viewWidth) {
+        zoom.x = (viewWidth - width) / 2;
+    } else {
+        zoom.x = Math.min(0, Math.max(viewWidth - width, zoom.x));
+    }
+    if (height <= viewHeight) {
+        zoom.y = (viewHeight - height) / 2;
+    } else {
+        zoom.y = Math.min(0, Math.max(viewHeight - height, zoom.y));
+    }
+}
+
+function applyZoom() {
+    clampZoomPosition();
+    lightboxImg.style.transform = "translate(" + zoom.x + "px, " + zoom.y + "px) scale(" + zoom.scale + ")";
+    if (zoom.scale > zoom.fit * 1.001) {
+        lightbox.classList.add("zoomed");
+    } else {
+        lightbox.classList.remove("zoomed");
+    }
+}
+
+function resetZoomView() {
+    computeFit();
+    zoom.scale = zoom.fit;
+    applyZoom();
+}
+
+// Zooms by a factor, keeping the point (cx, cy) on screen where it is
+function zoomAround(factor, cx, cy) {
+    let newScale;
+    let ratio;
+
+    newScale = Math.min(zoom.fit * MAX_EXTRA_ZOOM, Math.max(zoom.fit, zoom.scale * factor));
+    ratio = newScale / zoom.scale;
+    zoom.x = cx - (cx - zoom.x) * ratio;
+    zoom.y = cy - (cy - zoom.y) * ratio;
+    zoom.scale = newScale;
+    applyZoom();
+}
+
+function zoomFromCentre(factor) {
+    zoomAround(factor, lightbox.clientWidth / 2, lightbox.clientHeight / 2);
+}
+
+function openZoom() {
+    if (mapImg.src.indexOf("data:") !== 0) {
+        if (lightboxImg.src !== mapImg.src) {
+            lightboxImg.src = mapImg.src;
+        }
+        lightbox.classList.add("open");
+        document.body.style.overflow = "hidden";
+        pointerNearBottom = false;
+        showZoomControls();
+        if (lightboxImg.complete && lightboxImg.naturalWidth > 0) {
+            resetZoomView();
+        }
+    }
+}
+
+function closeZoom() {
+    clearTimeout(controlsTimer);
+    lightbox.classList.remove("open");
+    lightbox.classList.remove("zoomed");
+    document.body.style.overflow = "";
+}
+
+lightboxImg.onload = function () {
+    if (isZoomOpen()) {
+        resetZoomView();
+    }
+};
+
+// A screen that changes size (turning a phone, resizing a window) refits the map.
+// If it was zoomed in, it stays zoomed in.
+function refitZoom() {
+    let wasFitted;
+
+    if (isZoomOpen()) {
+        wasFitted = Math.abs(zoom.scale - zoom.fit) < 0.001;
+        computeFit();
+        if (wasFitted === true) {
+            zoom.scale = zoom.fit;
+        } else {
+            zoom.scale = Math.min(zoom.fit * MAX_EXTRA_ZOOM, Math.max(zoom.fit, zoom.scale));
+        }
+        applyZoom();
+    }
+}
+
+// --- mouse, touch and pen all arrive as "pointers" ---
+function pinchDetails() {
+    let ids;
+    let a;
+    let b;
+
+    ids = Object.keys(activePointers);
+    a = activePointers[ids[0]];
+    b = activePointers[ids[1]];
+    return {
+        distance: Math.hypot(a.x - b.x, a.y - b.y),
+        midX: (a.x + b.x) / 2,
+        midY: (a.y + b.y) / 2
+    };
+}
+
+function onZoomPointerDown(e) {
+    let pinch;
+    let ids;
+
+    if (e.target.closest(".zoom-controls") === null && (e.pointerType !== "mouse" || e.button === 0)) {
+        // A first finger (or the mouse) means a new gesture is starting, so forget
+        // any pointer whose "up" event never arrived
+        if (e.isPrimary === true) {
+            activePointers = {};
+            pointerCount = 0;
+        }
+        if (pointerCount === 0) {
+            gesture.moved = false;
+            gesture.multi = false;
+            gesture.clickCloses = true;
+        }
+        // On a touch screen, a tap near the bottom edge brings the hidden buttons back
+        // instead of closing the map
+        if (e.pointerType !== "mouse" && e.clientY > lightbox.clientHeight - BOTTOM_ZONE && zoomControls.classList.contains("hidden")) {
+            showZoomControls();
+            gesture.clickCloses = false;
+        }
+        activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        pointerCount = pointerCount + 1;
+        try {
+            lightbox.setPointerCapture(e.pointerId);
+        } catch (error) {
+            // not every browser allows capturing; dragging still works without it
+        }
+
+        if (pointerCount === 1) {
+            gesture.downX = e.clientX;
+            gesture.downY = e.clientY;
+            gesture.lastX = e.clientX;
+            gesture.lastY = e.clientY;
+        } else if (pointerCount === 2) {
+            gesture.multi = true;
+            pinch = pinchDetails();
+            gesture.lastDistance = pinch.distance;
+            gesture.lastMidX = pinch.midX;
+            gesture.lastMidY = pinch.midY;
+        }
+    }
+}
+
+function onZoomPointerMove(e) {
+    let pinch;
+
+    if (activePointers[e.pointerId] !== undefined) {
+        activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+
+        if (pointerCount === 1) {
+            if (Math.hypot(e.clientX - gesture.downX, e.clientY - gesture.downY) > DRAG_SLOP) {
+                gesture.moved = true;
+                gesture.clickCloses = false;
+            }
+            if (gesture.moved === true) {
+                zoom.x = zoom.x + (e.clientX - gesture.lastX);
+                zoom.y = zoom.y + (e.clientY - gesture.lastY);
+                applyZoom();
+            }
+            gesture.lastX = e.clientX;
+            gesture.lastY = e.clientY;
+        } else if (pointerCount === 2) {
+            gesture.moved = true;
+            gesture.clickCloses = false;
+            pinch = pinchDetails();
+            zoom.x = zoom.x + (pinch.midX - gesture.lastMidX);
+            zoom.y = zoom.y + (pinch.midY - gesture.lastMidY);
+            if (gesture.lastDistance > 0) {
+                zoomAround(pinch.distance / gesture.lastDistance, pinch.midX, pinch.midY);
+            } else {
+                applyZoom();
+            }
+            gesture.lastDistance = pinch.distance;
+            gesture.lastMidX = pinch.midX;
+            gesture.lastMidY = pinch.midY;
+        }
+    }
+}
+
+function onZoomPointerUp(e) {
+    let ids;
+    let remaining;
+
+    if (e.type === "pointercancel") {
+        gesture.clickCloses = false;
+    }
+
+    if (activePointers[e.pointerId] !== undefined) {
+        delete activePointers[e.pointerId];
+        pointerCount = pointerCount - 1;
+
+        if (pointerCount === 1) {
+            // one finger is still down after a pinch: carry on dragging from where it is
+            ids = Object.keys(activePointers);
+            remaining = activePointers[ids[0]];
+            gesture.lastX = remaining.x;
+            gesture.lastY = remaining.y;
+            gesture.downX = remaining.x;
+            gesture.downY = remaining.y;
+        }
+    }
+}
+
+// A click or tap that never turned into a drag or a pinch closes the map.
+// This waits for the real click event rather than closing on pointerup, because
+// on phones the click arrives after pointerup and would land on the map
+// underneath, opening it again.
+function onZoomClick(e) {
+    if (e.target.closest(".zoom-controls") === null && gesture.clickCloses === true) {
+        closeZoom();
+    }
+}
+
+function onZoomWheel(e) {
+    let delta;
+
+    e.preventDefault();
+    delta = e.deltaY;
+    if (e.deltaMode === 1) {
+        delta = delta * 33;   // some browsers count lines instead of pixels
+    }
+    if (e.ctrlKey) {
+        zoomAround(Math.exp(-delta * 0.01), e.clientX, e.clientY);    // trackpad pinch
+    } else {
+        zoomAround(Math.exp(-delta * 0.0015), e.clientX, e.clientY);  // mouse wheel
+    }
+}
+
+function handleKey(e) {
+    let active;
+    active = document.activeElement;
+
+    if (isZoomOpen()) {
+        if (e.key === "Escape" || e.key === " " || e.key === "Enter") {
+            closeZoom();
+            e.preventDefault();
+        } else if (e.key === "+" || e.key === "=") {
+            showZoomControls();
+            zoomFromCentre(1.5);
+            e.preventDefault();
+        } else if (e.key === "-" || e.key === "_") {
+            showZoomControls();
+            zoomFromCentre(1 / 1.5);
+            e.preventDefault();
+        } else if (e.key === "0") {
+            resetZoomView();
+            e.preventDefault();
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+            if (e.key === "ArrowLeft") { zoom.x = zoom.x + 60; }
+            if (e.key === "ArrowRight") { zoom.x = zoom.x - 60; }
+            if (e.key === "ArrowUp") { zoom.y = zoom.y + 60; }
+            if (e.key === "ArrowDown") { zoom.y = zoom.y - 60; }
+            applyZoom();
+            e.preventDefault();
+        }
+    } else {
+        if (e.key === "ArrowLeft") {
+            prevLevel();
+            e.preventDefault();
+        } else if (e.key === "ArrowRight") {
+            nextLevel();
+            e.preventDefault();
+        } else if (e.key === " " || e.key === "Enter") {
+            if (active !== select && active !== prevBtn && active !== nextBtn) {
+                openZoom();
+                e.preventDefault();
+            }
+        }
+    }
+}
+
+previewContainer.addEventListener("click", openZoom);
+lightbox.addEventListener("pointerdown", onZoomPointerDown);
+lightbox.addEventListener("pointermove", onZoomPointerMove);
+lightbox.addEventListener("pointermove", onZoomHover);
+lightbox.addEventListener("pointerleave", function () {
+    if (pointerNearBottom === true) {
+        pointerNearBottom = false;
+        restartControlsTimer();
+    }
+});
+lightbox.addEventListener("pointerup", onZoomPointerUp);
+lightbox.addEventListener("pointercancel", onZoomPointerUp);
+lightbox.addEventListener("click", onZoomClick);
+lightbox.addEventListener("wheel", onZoomWheel, { passive: false });
+lightbox.addEventListener("gesturestart", function (e) { e.preventDefault(); });   // stops iPhones zooming the whole page
+zoomInBtn.addEventListener("click", function () { showZoomControls(); zoomFromCentre(1.5); });
+zoomOutBtn.addEventListener("click", function () { showZoomControls(); zoomFromCentre(1 / 1.5); });
+zoomFitBtn.addEventListener("click", function () { showZoomControls(); resetZoomView(); });
+window.addEventListener("resize", refitZoom);
+window.addEventListener("orientationchange", refitZoom);
+
+// ---------------------------------------------------------------
+// NAVIGATION AND KEYBOARD
+// ---------------------------------------------------------------
+function prevLevel() {
+    let index;
+    index = parseInt(select.value, 10) - 1;
+    if (index < 0) {
+        index = levels.length - 1;
+    }
+    select.value = index;
+    updateDisplay();
+}
+
+function nextLevel() {
+    let index;
+    index = parseInt(select.value, 10) + 1;
+    if (index >= levels.length) {
+        index = 0;
+    }
+    select.value = index;
+    updateDisplay();
+}
+
+prevBtn.addEventListener("click", prevLevel);
+nextBtn.addEventListener("click", nextLevel);
+select.addEventListener("change", updateDisplay);
+window.addEventListener("keydown", handleKey);
+
+// ---------------------------------------------------------------
+// START
+// ---------------------------------------------------------------
+buildLevels();
+buildDropdown();
+buildQuickLinks();
+updateDisplay();
+</script>
+</body>
+</html>
