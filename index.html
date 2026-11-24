@@ -63,7 +63,7 @@ select { background-color: #333; color: white; border: 1px solid #555; padding: 
 .layout { max-width: var(--page-width); margin: 0 auto; padding: 20px 24px; display: grid; grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
 .below { max-width: var(--page-width); margin: 0 auto; padding: 0 24px 28px; }
 .panel { background-color: var(--container-bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 18px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
-.map-panel { position: sticky; top: 16px; text-align: center; }
+.map-panel { position: sticky; top: 16px; text-align: center; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
 .panel-title { margin: 0 0 12px 0; font-size: 30px; color: #fff; }
 .links-container { margin: 0 0 14px 0; display: flex; justify-content: center; gap: 8px 20px; flex-wrap: wrap; }
 a.wiki-link, .quick-links a { color: #00bfff; text-decoration: none; font-weight: bold; font-size: 15px; }
@@ -240,13 +240,69 @@ html.warn-open .lb-caption, html.warn-open .zoom-hint { left: calc((100vw - var(
 .strategy-box h4, .lb-warning-body h4 { margin: 14px 0 6px 0; color: #ff8a65; font-size: 16px; }
 .lb-warn-go { margin-top: 12px; padding: 8px 14px; min-height: 40px; background-color: var(--accent-color); color: #fff; border: 0; border-radius: 6px; }
 
+
+/* Live tracker (the player's dot on the map) */
+.map-preview-container { position: relative; }
+.map-preview-container.calibrating { cursor: crosshair; outline: 2px dashed var(--accent-color); outline-offset: 2px; }
+.player-marker { position: absolute; display: none; width: 30px; height: 30px; margin: -15px 0 0 -15px; pointer-events: none; z-index: 5; }
+.player-marker.visible { display: block; }
+.player-marker svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); }
+.player-marker svg path, .player-marker svg circle { vector-effect: non-scaling-stroke; stroke-width: 1.4px; }
+.player-marker .ring { transform-box: fill-box; transform-origin: center; animation: markerPulse 1.6s ease-out infinite; }
+@keyframes markerPulse { 0% { opacity: 0.9; transform: scale(0.6); } 100% { opacity: 0; transform: scale(1.7); } }
+#lightboxMarker { z-index: 1; }
+.tracker-box { margin-top: 12px; text-align: left; border: 1px solid #333; border-radius: 6px; background-color: #1a1a1a; }
+.tracker-box > summary { padding: 8px 12px; cursor: pointer; font-size: 14px; font-weight: bold; color: #ddd; user-select: none; -webkit-user-select: none; min-height: 24px; }
+.tracker-box > summary:hover { background-color: #242424; }
+.tracker-summary { margin-left: 8px; font-weight: normal; font-size: 12px; color: #999; }
+.tracker-summary.live { color: #4cd964; }
+.tracker-body { padding: 4px 12px 12px 12px; border-top: 1px solid #333; font-size: 14px; }
+.tracker-body label { display: block; margin: 8px 0 0 0; cursor: pointer; }
+.tracker-buttons { display: flex; gap: 8px; margin: 10px 0 6px 0; }
+.tracker-buttons button { font-size: 14px; padding: 6px 12px; }
+.tracker-intro { margin: 8px 0 4px 0; color: #ccc; font-size: 13px; line-height: 1.45; }
+.tracker-info { margin: 8px 0 4px 0; padding: 8px 10px; border: 1px solid #444; border-radius: 6px; background-color: #222; font-size: 13px; line-height: 1.45; color: #ccc; }
+.tracker-info p { margin: 0 0 8px 0; }
+.tracker-info p:last-child { margin-bottom: 0; }
+.info-btn { margin: 8px 0 0 0; padding: 4px 10px; min-height: 32px; font-size: 14px; color: #00bfff; background: transparent; border: 1px solid #00bfff; border-radius: 16px; cursor: pointer; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { background-color: rgba(0,191,255,0.15); }
+.calib-banner { margin-top: 10px; padding: 10px 12px; border: 2px solid var(--accent-color); border-radius: 6px; background-color: #2a1a12; text-align: left; }
+.calib-title { font-weight: bold; color: #ff8a65; margin-bottom: 4px; }
+.calib-text { font-size: 15px; line-height: 1.4; color: #eee; }
+.calib-banner.problem { border-color: #d44; background-color: #2a1414; }
+.calib-banner.problem .calib-title { color: #ff8a80; }
+.calib-banner.done { border-color: #4cd964; background-color: #14261a; }
+.calib-banner.done .calib-title { color: #4cd964; }
+.calib-actions { margin-top: 8px; display: flex; gap: 8px; }
+.calib-actions button { font-size: 14px; padding: 6px 12px; }
+.tracker-stats { margin-top: 8px; padding: 6px 10px; border: 1px solid #444; border-radius: 6px; background-color: #111; font-size: var(--stats-size, 18px); line-height: 1.3; color: var(--stats-color, #ffffff); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.tracker-stats .stat-label, .lb-stats .stat-label { opacity: 0.7; margin-right: 4px; }
+.stat-time { font-weight: bold; font-variant-numeric: tabular-nums; }
+.time-ok { color: #4cd964; }
+.time-warn { color: #ffa726; }
+.time-over { color: #ff5252; }
+.stat-par { opacity: 0.75; font-size: 0.8em; margin-left: 6px; }
+.tracker-stats .stat-note { color: #aaa; font-size: 12px; }
+.wall-marks { position: absolute; pointer-events: none; z-index: 1; --wall-border: 2; }
+#lightboxWalls { left: 0; top: 0; transform-origin: 0 0; z-index: 0; }
+.wall-mark { position: absolute; box-sizing: border-box; transform: translate(-50%, -50%); pointer-events: none; }
+.walls-green { --wall-line: #00e676; --wall-fill: rgba(0, 230, 100, 0.95); --wall-soft: rgba(0, 230, 118, 0.2); }
+.walls-grey { --wall-line: #8c8c8c; --wall-fill: rgba(85, 85, 85, 0.95); --wall-soft: rgba(130, 130, 130, 0.25); }
+.walls-square .wall-mark { background-color: var(--wall-fill); }
+.walls-outline .wall-mark { border: calc(var(--wall-border) * 1px) solid var(--wall-line); background-color: transparent; }
+.walls-ring .wall-mark { border: 2px solid var(--wall-line); border-radius: 50%; background-color: var(--wall-soft); box-shadow: 0 0 3px #000; }
+.tracker-style { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
+.tracker-style select { margin-top: 0; }
+.lb-stats { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 3; padding: 6px 12px; border-radius: 16px; background-color: rgba(0,0,0,0.75); border: 1px solid #555; color: #fff; font-size: calc(var(--stats-size, 18px) * 1.05); color: var(--stats-color, #ffffff); max-width: calc(100vw - 20px); line-height: 1.3; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tracker-body select { margin-top: 8px; padding: 6px 8px; font-size: 14px; max-width: 100%; background-color: #2a2a2a; color: #ddd; border: 1px solid #555; border-radius: 4px; }
+
 /* Tablets and phones: one column, map first */
 .wiki-info { overflow-x: auto; overflow-wrap: anywhere; }
 .wiki-info img { max-width: 100%; height: auto; }
 @media (max-width: 1000px) {
     h1 { font-size: 44px; }
     .layout { grid-template-columns: minmax(0, 1fr); }
-    .map-panel { position: static; }
+    .map-panel { position: static; max-height: none; overflow: visible; }
     .map-preview { max-height: 70vh; }
 }
 @media (max-width: 520px) {
@@ -271,6 +327,8 @@ html.warn-open .lb-caption, html.warn-open .zoom-hint { left: calc((100vw - var(
     .lb-warn-btn .lb-warn-text { display: none; }
     .lb-warn-btn { width: 44px; padding: 0; font-size: 18px; }
     .lb-caption { max-width: calc(100vw - 120px); }
+    .lb-stats { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 66px); }
+    html.warn-open .lb-stats { bottom: calc(var(--warn-h) + 82px); }
     .wiki-info figure.wiki-figure { float: none; max-width: 100%; margin: 8px auto; }
     .video-card { flex-direction: column; }
     .video-card .video-thumb { flex: 0 0 auto; width: 100%; }
@@ -306,13 +364,91 @@ html.warn-open .lb-caption, html.warn-open .zoom-hint { left: calc((100vw - var(
         <div class="map-wrap">
             <div class="map-preview-container" id="previewContainer" title="Click or tap to expand (Shortcut: Space or Enter)">
                 <img id="mapImg" class="map-preview" src="" alt="Select a level to view map" fetchpriority="high">
+                <div class="wall-marks" id="previewWalls" aria-hidden="true"></div>
+                <div class="player-marker" id="previewMarker" aria-hidden="true"><svg viewBox="-15 -15 30 30"><circle class="ring" r="11" fill="none" stroke="#ff4500" stroke-width="2"/><path d="M0,-11 L7,8 L0,4 L-7,8 Z" fill="#ff4500" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
             </div>
             <button id="mapPrevBtn" class="map-arrow map-arrow-prev" type="button" aria-label="Previous map" title="Previous map" hidden>‹</button>
             <button id="mapNextBtn" class="map-arrow map-arrow-next" type="button" aria-label="Next map" title="Next map" hidden>›</button>
         </div>
+        <div class="calib-banner" id="calibBanner" role="status" aria-live="polite" hidden>
+            <div class="calib-title" id="calibTitle"></div>
+            <div class="calib-text" id="calibText"></div>
+            <div class="calib-actions"><button type="button" id="calibCancel">Cancel</button></div>
+        </div>
+        <div class="tracker-stats" id="trackerStats" hidden></div>
         <div class="map-caption" id="mapCaption" hidden></div>
         <div class="hint map-hint" id="mapHint">Click or tap the map to expand it to fit your screen. Once expanded, scroll or pinch to zoom further.</div>
         <div class="hint" id="mapMessage"></div>
+
+        <details id="trackerBox" class="tracker-box">
+            <summary>📡 Live GPS tracker (optional) <span id="trackerSummary" class="tracker-summary">off</span></summary>
+            <div class="tracker-body">
+                <button type="button" id="trackerInfoBtn" class="info-btn" aria-expanded="false" aria-controls="trackerInfo">ⓘ What is this?</button>
+                <div id="trackerInfo" class="tracker-info" hidden>
+                    <p>An optional extra for people who play with the patched ECWolf: it shows where you are in the game on these maps, and your level time, kills, secrets and treasure. Everyone else can ignore it. It stays off until you tick the box, and it only talks to a small program on your own computer (nothing is sent anywhere). <span id="trackerHelp"></span></p>
+                    <p>It needs ecwolf_tracker.py running on this computer and the patched ECWolf.</p>
+                    <p>If the dot is in the wrong place, press Calibrate and follow the steps that appear under the map. A map keeps its own calibration; a new map from the same source starts from the last one you made. For the best accuracy, pick spots far apart (opposite sides of the map) that you can recognise, like corridor corners. The 3 clicks option is the most accurate and works on any picture. 2 clicks is quicker for normal top-down maps.</p>
+                    <p>Secret walls you push are marked on the map, drawn over the white squares: a filled square, a hollow outline in a colour of your choice, or a ring. It needs the newer ECWolf patch. A mark sits where your calibration says the wall is, so a rough calibration shows as a mark slightly off its square. With \"snap\" on, the page looks for the white square near each mark and centres the mark on it exactly, when the picture can be read (some image servers don't allow that, and then the calibration alone is used). Use the 3 clicks calibration for the neatest result.</p>
+                    <p>The level time turns orange when you are three quarters of the way to the level's par time, and red once you pass it (no time bonus).</p>
+                    <p>On a phone or tablet: play on your computer and start the tracker with <b>py ecwolf_tracker.py --lan</b>, with a copy of this page's index.html in the same folder. It prints an address to open on the phone (same Wi-Fi). The map then follows your game on the phone. The tracker can't read a game running on the phone itself.</p>
+                    <p>On the website, your browser may ask to allow connecting to a program on your computer; allow it. Your position and stats stay on your own devices: this page's server never receives them.</p>
+                </div>
+                <label><input type="checkbox" id="trackerOn"> Show where I am in ECWolf</label>
+                <label><input type="checkbox" id="trackerFollow" checked> Switch to the level I'm on</label>
+                <label><input type="checkbox" id="trackerAllMaps"> Also show it on the other maps (route and guide maps)</label>
+                <label><input type="checkbox" id="trackerStatsOn" checked> Show my level time, kills, secrets and treasure under the map</label>
+                <div class="tracker-style">
+                    <label for="trackerStatsSize">Stats text size:</label>
+                    <select id="trackerStatsSize">
+                        <option value="14">Small</option>
+                        <option value="18">Medium</option>
+                        <option value="24">Large</option>
+                        <option value="32">Extra large</option>
+                        <option value="44">Huge</option>
+                    </select>
+                    <label for="trackerStatsColor">Colour:</label>
+                    <select id="trackerStatsColor">
+                        <option value="#ffffff">White</option>
+                        <option value="#ffee58">Yellow</option>
+                        <option value="#4dd0e1">Cyan</option>
+                        <option value="#69f0ae">Bright green</option>
+                        <option value="#ffab40">Orange</option>
+                        <option value="#ff80ab">Pink</option>
+                    </select>
+                </div>
+                <div class="tracker-style">
+                    <label for="trackerWallStyle">Pushed secret walls:</label>
+                    <select id="trackerWallStyle">
+                        <option value="square">Filled square</option>
+                        <option value="outline">Hollow outline</option>
+                        <option value="ring">Ring</option>
+                        <option value="off">Don't mark</option>
+                    </select>
+                    <select id="trackerWallColor" aria-label="Colour of the marks">
+                        <option value="green">Green</option>
+                        <option value="grey">Grey</option>
+                    </select>
+                    <select id="trackerWallSize" aria-label="Size of the marks">
+                        <option value="0.8">Small</option>
+                        <option value="1">Normal</option>
+                        <option value="1.25">Large</option>
+                    </select>
+                </div>
+                <label><input type="checkbox" id="trackerWallSnap" checked> Snap the marks to the map's white squares (neater)</label>
+                <div class="hint" id="trackerWallNote"></div>
+                <div class="hint" id="trackerStatus">Off.</div>
+                <div class="hint" id="trackerMapNote"></div>
+                <label for="trackerCalMode">Calibrate with:</label>
+                <select id="trackerCalMode">
+                    <option value="2">2 clicks (quick, normal top-down maps)</option>
+                    <option value="3">3 clicks (most accurate, any map)</option>
+                </select>
+                <div class="tracker-buttons">
+                    <button type="button" id="trackerCal">Calibrate</button>
+                    <button type="button" id="trackerReset">Reset</button>
+                </div>
+            </div>
+        </details>
     </section>
 
     <section class="panel info-panel">
@@ -350,7 +486,10 @@ html.warn-open .lb-caption, html.warn-open .zoom-hint { left: calc((100vw - var(
 
 <div id="lightbox" class="lightbox-overlay">
     <img id="lightboxImg" class="lightbox-content" src="" alt="Enlarged Map View" draggable="false">
+    <div class="wall-marks" id="lightboxWalls" aria-hidden="true"></div>
+    <div class="player-marker" id="lightboxMarker" aria-hidden="true"><svg viewBox="-15 -15 30 30"><circle class="ring" r="11" fill="none" stroke="#ff4500" stroke-width="2"/><path d="M0,-11 L7,8 L0,4 L-7,8 Z" fill="#ff4500" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
     <div class="lb-caption" id="lbCaption" hidden></div>
+    <div class="lb-stats" id="lbStats" hidden></div>
     <button id="lbPrevBtn" class="map-nav-btn lb-prev" type="button" aria-label="Previous map" title="Previous map (Left arrow)" hidden>‹</button>
     <button id="lbNextBtn" class="map-nav-btn lb-next" type="button" aria-label="Next map" title="Next map (Right arrow)" hidden>›</button>
     <button id="lbWarnBtn" class="lb-warn-btn" type="button" aria-pressed="false" title="Show the warning and how to solve this level's maze" hidden>⚠ <span class="lb-warn-text">Warning &amp; solution</span></button>
@@ -458,6 +597,18 @@ function describeScoreAdjustments(level, scenarios) {
 
 // A floor finished under its par time pays this much for every second to spare.
 var TIME_BONUS_PER_SECOND = 500;
+
+// The live tracker. ecwolf_tracker.py (running on this computer) serves the player's position here.
+var TRACKER_URL = "http://127.0.0.1:8765/position";
+var TRACKER_INTERVAL_MS = 100;     // how often to ask for the position
+var TRACKER_SMOOTHING_SECONDS = 0.07;   // the dot glides to each new position over about this long
+var TRACKER_SNAP_TILES = 8;        // a jump bigger than this (a new level, a teleport) moves the dot straight there
+var PAR_WARN_FRACTION = 0.75;     // the level time turns orange at this fraction of the par time, and red past par
+var TRACKER_HELP_URL = "";         // a link to your setup instructions (for example on GitHub); shown in the tracker box when filled in
+var TRACKER_STALE_SECONDS = 3;     // a position older than this means the game has stopped sending
+var MARKER_TILES = 1.5;            // the arrow is this many tiles wide, so it grows and shrinks with the map
+var MARKER_MIN_PX = 11;            // ... but never smaller than this
+var MARKER_MAX_PX = 80;            // ... or bigger than this
 
 // speedrun.com. The game page, and the level records the page asks it for.
 var SPEEDRUN_API = "https://www.speedrun.com/api/v1/";
@@ -629,7 +780,7 @@ var steamGuideMaps = {
 // wiki's own Map section holds more maps (the script looks for those too).
 var extraMaps = {
     "E2M08": [
-        { label: "Aardwolf maze routes", url: WIKI_IMAGE_BASE + "f/f0/Aardwolf_maze_routes.png" },
+        { label: "Aardwolf maze routes", url: WIKI_IMAGE_BASE + "f/f0/Aardwolf_maze_routes.png", calKey: "standard" },
         {
             label: "Steam guide: colour-coded maze map",
             url: "https://images.steamusercontent.com/ugc/321249742320925189/137442BC84390C7A9636E65BB0F31D94D6CAFAAE/",
@@ -908,6 +1059,8 @@ mapImg.onload = function () {
     mapMessage.textContent = "";
     preloadNearbyMaps(currentIndex);
     preloadLevelMaps();
+    updateTrackerMarkers();
+    updateWallMarks();
 };
 
 function preloadUrl(url) {
@@ -971,6 +1124,10 @@ function addMapsToList(list, seen, maps) {
             key = mapKey(maps[i].url);
             if (seen[key] === undefined) {
                 seen[key] = true;
+                // maps from the same source share a calibration; other maps are told apart by file
+                if (!maps[i].calKey) {
+                    maps[i].calKey = "file:" + key;
+                }
                 list.push(maps[i]);
             }
         }
@@ -987,12 +1144,12 @@ function getMapList(code) {
     url = getMapImageUrl(code);
     if (url !== "") {
         seen[mapKey(url)] = true;
-        list.push({ label: "Standard map", url: url });
+        list.push({ label: "Standard map", url: url, calKey: "standard" });
     }
     addMapsToList(list, seen, extraMaps[code]);
     addMapsToList(list, seen, discoveredMaps[code]);
     if (steamGuideMaps[code] !== undefined) {
-        addMapsToList(list, seen, [{ label: "Steam guide: maps and secrets", url: "https://images.steamusercontent.com/ugc/" + steamGuideMaps[code] + "/", credit: { by: "Malice", byUrl: STEAM_GUIDE_AUTHOR_URL, guideUrl: STEAM_GUIDE_URL, note: "from maps by Christopher Long (LtCmdData), 2005" } }]);
+        addMapsToList(list, seen, [{ label: "Steam guide: maps and secrets", url: "https://images.steamusercontent.com/ugc/" + steamGuideMaps[code] + "/", calKey: "steam-guide", credit: { by: "Malice", byUrl: STEAM_GUIDE_AUTHOR_URL, guideUrl: STEAM_GUIDE_URL, note: "from maps by Christopher Long (LtCmdData), 2005" } }]);
     }
     return list;
 }
@@ -1021,6 +1178,12 @@ function showCurrentMap() {
         }
     }
     updateMapNav();
+    // a calibration in progress belongs to the map it was started on
+    if (tracker.calibrating === true) {
+        cancelCalibration();
+    }
+    updateTrackerMarkers();
+    updateWallMarks();
 }
 
 // Shows or hides the arrows and the caption, and keeps them up to date
@@ -1031,6 +1194,7 @@ function updateMapNav() {
     let dots;
     let i;
 
+    updateTrackerMapNote();
     multi = currentMaps.length > 1;
     mapPrevBtn.hidden = !multi;
     mapNextBtn.hidden = !multi;
@@ -3893,6 +4057,7 @@ function applyZoom() {
     } else {
         lightbox.classList.remove("zoomed");
     }
+    updateTrackerMarkers();
 }
 
 function resetZoomView() {
@@ -4178,7 +4343,8 @@ function handleKey(e) {
     }
 }
 
-previewContainer.addEventListener("click", openZoom);
+previewContainer.addEventListener("click", onPreviewClick);
+window.addEventListener("resize", updateTrackerMarkers);
 lightbox.addEventListener("pointerdown", onZoomPointerDown);
 lightbox.addEventListener("pointermove", onZoomPointerMove);
 lightbox.addEventListener("pointermove", onZoomHover);
@@ -4202,6 +4368,1263 @@ lbPrevBtn.addEventListener("click", function () { switchMap(-1); });
 lbNextBtn.addEventListener("click", function () { switchMap(1); });
 window.addEventListener("resize", refitZoom);
 window.addEventListener("orientationchange", refitZoom);
+
+// ---------------------------------------------------------------
+// LIVE TRACKER
+// With ecwolf_tracker.py running, this page asks it where the player is several
+// times a second and draws a dot with an arrow on the map. The position comes
+// as tile numbers (0 to 64) and a direction in degrees (0 = east, 90 = north).
+//
+// Where that lands on a picture is worked out by a calibration: a flat map of 6
+// numbers (a, b, c, d, e, f) so that
+//     picture left-to-right fraction = a * X + b * Y + c
+//     picture top-to-bottom fraction = d * X + e * Y + f        (X = x / 64, Y = y / 64)
+// Two clicks fit a normal top-down map (just an offset and a size). Three clicks fit a
+// tilted or isometric picture too. A map with no calibration is assumed to fill its picture.
+//
+// Every map keeps its own calibration, under "its source@level". A map that has none yet
+// starts from the last one made for the same source, which is usually close.
+// The dot always shows on the standard map; "Also show it on the other maps" adds the rest.
+// The dot glides between the 10 positions a second, so it moves smoothly.
+// ---------------------------------------------------------------
+var trackerOnBox = document.getElementById("trackerOn");
+var trackerFollowBox = document.getElementById("trackerFollow");
+var trackerAllMapsBox = document.getElementById("trackerAllMaps");
+var trackerCalMode = document.getElementById("trackerCalMode");
+var trackerStatus = document.getElementById("trackerStatus");
+var trackerMapNote = document.getElementById("trackerMapNote");
+var trackerSummary = document.getElementById("trackerSummary");
+var trackerCalBtn = document.getElementById("trackerCal");
+var trackerResetBtn = document.getElementById("trackerReset");
+var previewMarker = document.getElementById("previewMarker");
+var lightboxMarker = document.getElementById("lightboxMarker");
+var trackerStatsOnBox = document.getElementById("trackerStatsOn");
+var trackerStatsBox = document.getElementById("trackerStats");
+var trackerStatsSize = document.getElementById("trackerStatsSize");
+var trackerWallStyle = document.getElementById("trackerWallStyle");
+var trackerWallColor = document.getElementById("trackerWallColor");
+var trackerWallSize = document.getElementById("trackerWallSize");
+var trackerWallSnap = document.getElementById("trackerWallSnap");
+var trackerWallNote = document.getElementById("trackerWallNote");
+var previewWalls = document.getElementById("previewWalls");
+var lightboxWalls = document.getElementById("lightboxWalls");
+var trackerStatsColor = document.getElementById("trackerStatsColor");
+var lbStats = document.getElementById("lbStats");
+var trackerInfoBtn = document.getElementById("trackerInfoBtn");
+var trackerInfo = document.getElementById("trackerInfo");
+var calibBanner = document.getElementById("calibBanner");
+var calibTitle = document.getElementById("calibTitle");
+var calibText = document.getElementById("calibText");
+var calibCancel = document.getElementById("calibCancel");
+var calibBannerTimer = null;
+var CAL_MIN_TILES = 10;   // calibration spots have to be at least this many tiles apart
+
+var tracker = {
+    on: false,
+    follow: true,
+    allMaps: false,        // also draw the dot on route and guide maps
+    showStats: true,       // time, kills, secrets and treasure under the map
+    wallStyle: "square",   // how pushed secret walls are marked: square, outline, ring or off
+    wallColor: "green",    // green or grey
+    wallSize: "1",         // 0.8, 1 or 1.25 times the usual size
+    wallSnap: true,        // centre each mark on the map's white square when the picture can be read
+    wallThick: 1.5,        // thickness of the map's white outlines, in picture pixels (measured while snapping)
+    pushed: null,          // [[x, y], ...] secret walls pushed so far on the player's level; null if the patch doesn't send them
+    wallSig: "",           // what the marks on screen were last built from
+    statsSize: "18",       // text size of that line, in pixels
+    statsColor: "#ffffff", // and its colour
+    stats: null,           // the numbers from the last good answer, or null if the patch doesn't send them
+    calMode: "2",          // 2 clicks (top-down) or 3 clicks (tilted or isometric)
+    timer: null,
+    busy: false,
+    latest: null,          // { index, x, y, angle, age } for the last good answer
+    shown: null,           // { index, x, y, angle }: where the dot is drawn now, gliding towards latest
+    raf: null,
+    frameTime: 0,
+    lastMap: "",           // the map the player was last on, to spot a change of level
+    calibrating: false,
+    samples: [],
+    holdUntil: 0,          // until this time (ms), live updates don't replace a message the person needs to read
+    cals: {}               // by "source" or "source@level": { a, b, c, d, e, f }
+};
+
+var DEFAULT_CAL = { a: 1, b: 0, c: 0, d: 0, e: 1, f: 0 };
+
+// Accepts the new six-number form, or the older offset-and-size form; gives back the six numbers, or null
+function normalizeCal(cal) {
+    let result;
+    let size;
+
+    result = null;
+    if (cal && isFinite(cal.a) && isFinite(cal.b) && isFinite(cal.c) && isFinite(cal.d) && isFinite(cal.e) && isFinite(cal.f)) {
+        result = { a: cal.a, b: cal.b, c: cal.c, d: cal.d, e: cal.e, f: cal.f };
+    } else if (cal && isFinite(cal.ox) && isFinite(cal.oy) && isFinite(cal.s)) {
+        result = { a: cal.s, b: 0, c: cal.ox, d: 0, e: cal.s, f: cal.oy };
+    }
+    if (result !== null) {
+        size = Math.sqrt(Math.abs(result.a * result.e - result.b * result.d));
+        if (size < 0.2 || size > 5) {
+            result = null;
+        }
+    }
+    return result;
+}
+
+// How big a tile is, as a fraction of the picture
+function calSize(cal) {
+    return Math.sqrt(Math.abs(cal.a * cal.e - cal.b * cal.d));
+}
+
+// How many screen pixels one tile covers, for a picture drawn width by height
+function pixelsPerTile(cal, width, height) {
+    return Math.sqrt(Math.abs(cal.a * cal.e - cal.b * cal.d) * width * height) / 64;
+}
+
+function loadTrackerSettings() {
+    let saved;
+    let key;
+    let cal;
+
+    try {
+        saved = JSON.parse(localStorage.getItem("wolfTracker") || "null");
+    } catch (error) {
+        saved = null;
+    }
+    if (saved !== null && typeof saved === "object") {
+        tracker.on = (saved.on === true);
+        tracker.follow = (saved.follow !== false);
+        tracker.allMaps = (saved.allMaps === true);
+        tracker.showStats = (saved.showStats !== false);
+        // an older version saved "green", "grey" or "ring" as the style
+        if (/^(square|outline|ring|off)$/.test(String(saved.wallStyle))) {
+            tracker.wallStyle = String(saved.wallStyle);
+        } else if (saved.wallStyle === "ring") {
+            tracker.wallStyle = "ring";
+        } else if (saved.wallStyle === "grey") {
+            tracker.wallColor = "grey";
+        }
+        if (saved.wallColor === "green" || saved.wallColor === "grey") {
+            tracker.wallColor = saved.wallColor;
+        }
+        if (/^(0\.8|1|1\.25)$/.test(String(saved.wallSize))) {
+            tracker.wallSize = String(saved.wallSize);
+        }
+        tracker.wallSnap = (saved.wallSnap !== false);
+        if (/^\d{2}$/.test(String(saved.statsSize))) {
+            tracker.statsSize = String(saved.statsSize);
+        }
+        if (/^#[0-9a-f]{6}$/i.test(String(saved.statsColor))) {
+            tracker.statsColor = String(saved.statsColor);
+        }
+        tracker.calMode = (saved.calMode === "3") ? "3" : "2";
+        // an older single calibration was for the standard maps
+        cal = normalizeCal(saved.cal);
+        if (cal !== null) {
+            tracker.cals.standard = cal;
+        }
+        if (saved.cals && typeof saved.cals === "object") {
+            for (key in saved.cals) {
+                cal = normalizeCal(saved.cals[key]);
+                if (cal !== null) {
+                    tracker.cals[key] = cal;
+                }
+            }
+        }
+    }
+}
+
+function saveTrackerSettings() {
+    try {
+        localStorage.setItem("wolfTracker", JSON.stringify({ on: tracker.on, follow: tracker.follow, allMaps: tracker.allMaps, showStats: tracker.showStats, wallStyle: tracker.wallStyle, wallColor: tracker.wallColor, wallSize: tracker.wallSize, wallSnap: tracker.wallSnap, statsSize: tracker.statsSize, statsColor: tracker.statsColor, calMode: tracker.calMode, cals: tracker.cals }));
+    } catch (error) {
+        // saving isn't possible here (private browsing, for example); it just won't be remembered
+    }
+}
+
+// The map on screen
+function getShownMap() {
+    return currentMaps[currentMapIndex] || null;
+}
+
+// The map's own calibration first (the standard maps all share one), then the last one made for its source
+function findCal(map, code) {
+    if (map === null) {
+        return null;
+    }
+    if (map.calKey === "standard") {
+        return tracker.cals.standard || null;
+    }
+    if (tracker.cals[map.calKey + "@" + code] !== undefined) {
+        return tracker.cals[map.calKey + "@" + code];
+    }
+    return tracker.cals[map.calKey] || null;
+}
+
+// The dot is always allowed on the standard map, and on the others when the option is ticked
+function markerAllowedOn(map) {
+    return (map !== null && (map.calKey === "standard" || tracker.allMaps === true));
+}
+
+// A line under the tracker box about the map being shown
+function updateTrackerMapNote() {
+    let map;
+    let text;
+
+    map = getShownMap();
+    if (map === null) {
+        text = "";
+    } else {
+        text = "Map shown: " + map.label + ". ";
+        if (markerAllowedOn(map) === false) {
+            text = text + "The dot isn't drawn on this map. Tick \"Also show it on the other maps\" to use it here.";
+        } else if (map.calKey === "standard") {
+            text = text + (tracker.cals.standard ? "Calibrated." : "Not calibrated: the map is assumed to fill the whole picture.");
+        } else if (tracker.cals[map.calKey + "@" + currentCode] !== undefined) {
+            text = text + "Calibrated for this level's map.";
+        } else if (tracker.cals[map.calKey] !== undefined) {
+            text = text + "Using the calibration from another map from the same source. Press Calibrate to fine tune it for this one.";
+        } else {
+            text = text + "Not calibrated yet, so the dot may be in the wrong place. Press Calibrate. (Tilted or isometric pictures need the 3 clicks option.)";
+        }
+    }
+    trackerMapNote.textContent = text;
+}
+
+// Shows a message in the tracker box, and a short version on its heading.
+// holdSeconds keeps the message on screen that long, before live updates take over again.
+function setTrackerStatus(text, shortText, live, holdSeconds) {
+    trackerStatus.textContent = text;
+    trackerSummary.textContent = shortText;
+    if (live === true) {
+        trackerSummary.classList.add("live");
+    } else {
+        trackerSummary.classList.remove("live");
+    }
+    if (holdSeconds) {
+        tracker.holdUntil = Date.now() + holdSeconds * 1000;
+    }
+}
+
+// The same, for what the live updates say. It waits while calibrating, or while
+// a message from a button press is still being read.
+function setFeedStatus(text, shortText, live) {
+    if (tracker.calibrating === false && Date.now() >= tracker.holdUntil) {
+        setTrackerStatus(text, shortText, live);
+    }
+}
+
+// The arrow's size follows the size of a tile on screen, so it gets bigger as you zoom in
+function markerSize(tilePixels) {
+    return Math.max(MARKER_MIN_PX, Math.min(MARKER_MAX_PX, tilePixels * MARKER_TILES));
+}
+
+function showMarker(marker, left, top, rotation, size) {
+    marker.style.width = size + "px";
+    marker.style.height = size + "px";
+    marker.style.marginLeft = (-size / 2) + "px";
+    marker.style.marginTop = (-size / 2) + "px";
+    marker.style.left = left + "px";
+    marker.style.top = top + "px";
+    marker.firstElementChild.style.transform = "rotate(" + rotation + "deg)";
+    marker.classList.add("visible");
+}
+
+// Which way the arrow points on the picture. The game's direction (0 = east, 90 = north)
+// is carried through the calibration, so a tilted or isometric map turns the arrow too.
+// The arrow is drawn pointing up.
+function arrowRotation(cal, angle, width, height) {
+    let radians;
+    let dx;
+    let dy;
+    let vx;
+    let vy;
+
+    radians = angle * Math.PI / 180;
+    dx = Math.cos(radians);
+    dy = -Math.sin(radians);
+    vx = (cal.a * dx + cal.b * dy) * width;
+    vy = (cal.d * dx + cal.e * dy) * height;
+    return Math.atan2(vy, vx) * 180 / Math.PI + 90;
+}
+
+// Puts the dot where the player is, on the small map and on the expanded one
+function updateTrackerMarkers() {
+    let t;
+    let position;
+    let u;
+    let v;
+    let show;
+    let map;
+    let cal;
+    let x;
+    let y;
+    let width;
+    let height;
+
+    placeWallOverlays();
+    t = tracker.latest;
+    map = getShownMap();
+    show = (tracker.on === true && t !== null && t.index === currentIndex && t.age <= TRACKER_STALE_SECONDS && markerAllowedOn(map));
+
+    if (show === false) {
+        previewMarker.classList.remove("visible");
+        lightboxMarker.classList.remove("visible");
+    } else {
+        position = tracker.shown || t;
+        cal = findCal(map, currentCode) || DEFAULT_CAL;
+        x = position.x / 64;
+        y = position.y / 64;
+        u = cal.a * x + cal.b * y + cal.c;
+        v = cal.d * x + cal.e * y + cal.f;
+
+        // a picture that is still loading (after switching maps) has no size yet, so no dot
+        if (mapImg.complete && mapImg.clientWidth > 0 && mapImg.naturalWidth > 0) {
+            width = mapImg.clientWidth;
+            height = mapImg.clientHeight;
+            showMarker(previewMarker, mapImg.offsetLeft + u * width, mapImg.offsetTop + v * height, arrowRotation(cal, position.angle, width, height), markerSize(pixelsPerTile(cal, width, height)));
+        } else {
+            previewMarker.classList.remove("visible");
+        }
+
+        if (isZoomOpen() && lightboxImg.complete && lightboxImg.naturalWidth > 0) {
+            width = lightboxImg.naturalWidth * zoom.scale;
+            height = lightboxImg.naturalHeight * zoom.scale;
+            showMarker(lightboxMarker, zoom.x + u * width, zoom.y + v * height, arrowRotation(cal, position.angle, width, height), markerSize(pixelsPerTile(cal, width, height)));
+        } else {
+            lightboxMarker.classList.remove("visible");
+        }
+    }
+}
+
+// --- smooth movement: every screen refresh the dot moves part of the way to the newest position ---
+function trackerFrame(now) {
+    let t;
+    let s;
+    let seconds;
+    let k;
+    let turn;
+
+    tracker.raf = null;
+    t = tracker.latest;
+    if (tracker.on !== true || t === null) {
+        tracker.shown = null;
+        return;
+    }
+    s = tracker.shown;
+    if (s === null || s.index !== t.index || Math.abs(t.x - s.x) + Math.abs(t.y - s.y) > TRACKER_SNAP_TILES) {
+        s = { index: t.index, x: t.x, y: t.y, angle: t.angle };
+        tracker.shown = s;
+    }
+    seconds = Math.min(0.1, Math.max(0, (now - tracker.frameTime) / 1000));
+    tracker.frameTime = now;
+    k = 1 - Math.exp(-seconds / TRACKER_SMOOTHING_SECONDS);
+    s.x = s.x + (t.x - s.x) * k;
+    s.y = s.y + (t.y - s.y) * k;
+    turn = ((t.angle - s.angle + 540) % 360) - 180;   // the short way round
+    s.angle = s.angle + turn * k;
+    updateTrackerMarkers();
+    tracker.raf = requestAnimationFrame(trackerFrame);
+}
+
+function ensureTrackerFrames() {
+    if (tracker.raf === null) {
+        tracker.frameTime = performance.now();
+        tracker.raf = requestAnimationFrame(trackerFrame);
+    }
+}
+
+// --- the player's level time, kills, secrets and treasure (sent by the newer ECWolf patch) ---
+function readStats(feed) {
+    let names;
+    let result;
+    let i;
+
+    names = ["tics", "kills", "killTotal", "secrets", "secretTotal", "treasure", "treasureTotal"];
+    result = {};
+    for (i = 0; i < names.length; i = i + 1) {
+        if (typeof feed[names[i]] !== "number" || !isFinite(feed[names[i]])) {
+            return null;
+        }
+        result[names[i]] = feed[names[i]];
+    }
+    return result;
+}
+
+// like the game's own end-of-level screen: whole percents, rounded down
+function percentText(count, total) {
+    if (total <= 0) {
+        return "n/a";
+    }
+    return Math.floor(count * 100 / total) + "%";
+}
+
+function levelTimeText(tics) {
+    let seconds;
+    let minutes;
+    let rest;
+
+    seconds = Math.max(0, tics) / 70;       // the game runs at 70 tics a second
+    minutes = Math.floor(seconds / 60);
+    rest = seconds - minutes * 60;
+    return minutes + ":" + (rest < 10 ? "0" : "") + rest.toFixed(1);
+}
+
+// --- secret walls that have been pushed: a marker over each one's start tile ---
+var WALL_BASE_TILES = { square: 1.0, outline: 1.0, ring: 2.2 };   // marker size, in tiles
+var WHITE_LEVEL = 235;                                            // a pixel this bright in every colour counts as white
+var wallPictures = {};   // the white pixels of each map picture, by address, for snapping: { state, mask, width, height }
+
+function readPushed(feed) {
+    let list;
+    let i;
+
+    if (!Array.isArray(feed.pushed)) {
+        return null;
+    }
+    list = [];
+    for (i = 0; i < feed.pushed.length && i < 500; i = i + 1) {
+        if (Array.isArray(feed.pushed[i]) && feed.pushed[i].length === 2 && isFinite(feed.pushed[i][0]) && isFinite(feed.pushed[i][1])) {
+            list.push([feed.pushed[i][0], feed.pushed[i][1]]);
+        }
+    }
+    return list;
+}
+
+// Reads which pixels of a map picture are white, so the marks can be snapped to the white squares.
+// The page can only read a picture if its server allows it; if not, the state becomes "failed".
+function getWallPicture(url) {
+    let entry;
+    let picture;
+
+    entry = wallPictures[url];
+    if (entry === undefined) {
+        entry = { state: "loading", mask: null, width: 0, height: 0 };
+        wallPictures[url] = entry;
+        picture = new Image();
+        picture.crossOrigin = "anonymous";
+        picture.onload = function () {
+            let canvas;
+            let data;
+            let i;
+
+            try {
+                canvas = document.createElement("canvas");
+                canvas.width = picture.naturalWidth;
+                canvas.height = picture.naturalHeight;
+                canvas.getContext("2d").drawImage(picture, 0, 0);
+                data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+                entry.mask = new Uint8Array(canvas.width * canvas.height);
+                for (i = 0; i < entry.mask.length; i = i + 1) {
+                    entry.mask[i] = (data[i * 4] >= WHITE_LEVEL && data[i * 4 + 1] >= WHITE_LEVEL && data[i * 4 + 2] >= WHITE_LEVEL && data[i * 4 + 3] >= 200) ? 1 : 0;
+                }
+                entry.width = canvas.width;
+                entry.height = canvas.height;
+                entry.state = "ready";
+            } catch (error) {
+                entry.state = "failed";      // the picture's server doesn't allow reading it
+            }
+            tracker.wallSig = "";
+            updateWallMarks();
+        };
+        picture.onerror = function () {
+            entry.state = "failed";
+            tracker.wallSig = "";
+            updateWallMarks();
+        };
+        picture.src = url;
+    }
+    return entry;
+}
+
+// Looks near (px, py) for a white outlined square about one tile (t pixels) wide: the white pixels
+// that are joined up and make a box of about that size, nearest to where the mark was going to go.
+// Gives back its centre, size and line thickness, or null.
+function findWhiteSquare(picture, px, py, t) {
+    let reach;
+    let x0;
+    let y0;
+    let x1;
+    let y1;
+    let w;
+    let h;
+    let seen;
+    let stack;
+    let best;
+    let x;
+    let y;
+    let start;
+    let at;
+    let minX;
+    let maxX;
+    let minY;
+    let maxY;
+    let count;
+    let edge;
+    let cx;
+    let cy;
+    let dist;
+    let nx;
+    let ny;
+    let k;
+
+    reach = Math.ceil(2 * t);
+    x0 = Math.max(0, Math.floor(px - reach));
+    y0 = Math.max(0, Math.floor(py - reach));
+    x1 = Math.min(picture.width - 1, Math.ceil(px + reach));
+    y1 = Math.min(picture.height - 1, Math.ceil(py + reach));
+    w = x1 - x0 + 1;
+    h = y1 - y0 + 1;
+    if (w <= 0 || h <= 0) {
+        return null;
+    }
+    seen = new Uint8Array(w * h);
+    best = null;
+
+    for (y = y0; y <= y1; y = y + 1) {
+        for (x = x0; x <= x1; x = x + 1) {
+            start = (y - y0) * w + (x - x0);
+            if (seen[start] === 0 && picture.mask[y * picture.width + x] === 1) {
+                // walk over the joined white pixels
+                stack = [x, y];
+                seen[start] = 1;
+                minX = x;
+                maxX = x;
+                minY = y;
+                maxY = y;
+                count = 0;
+                edge = false;
+                while (stack.length > 0) {
+                    ny = stack.pop();
+                    nx = stack.pop();
+                    count = count + 1;
+                    minX = Math.min(minX, nx);
+                    maxX = Math.max(maxX, nx);
+                    minY = Math.min(minY, ny);
+                    maxY = Math.max(maxY, ny);
+                    if (nx === x0 || nx === x1 || ny === y0 || ny === y1) {
+                        edge = true;     // runs on past the area looked at, so it isn't a lone square
+                    }
+                    for (k = 0; k < 4; k = k + 1) {
+                        at = [[1, 0], [-1, 0], [0, 1], [0, -1]][k];
+                        if (nx + at[0] >= x0 && nx + at[0] <= x1 && ny + at[1] >= y0 && ny + at[1] <= y1) {
+                            if (seen[(ny + at[1] - y0) * w + (nx + at[0] - x0)] === 0 && picture.mask[(ny + at[1]) * picture.width + nx + at[0]] === 1) {
+                                seen[(ny + at[1] - y0) * w + (nx + at[0] - x0)] = 1;
+                                stack.push(nx + at[0], ny + at[1]);
+                            }
+                        }
+                    }
+                }
+                if (edge === false && (maxX - minX + 1) >= 0.6 * t && (maxX - minX + 1) <= 1.6 * t && (maxY - minY + 1) >= 0.6 * t && (maxY - minY + 1) <= 1.6 * t) {
+                    cx = (minX + maxX + 1) / 2;
+                    cy = (minY + maxY + 1) / 2;
+                    dist = Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py));
+                    if (dist <= 1.4 * t && (best === null || dist < best.dist)) {
+                        best = { cx: cx, cy: cy, w: maxX - minX + 1, h: maxY - minY + 1, thick: Math.max(1, count / (2 * ((maxX - minX + 1) + (maxY - minY + 1)))), dist: dist };
+                    }
+                }
+            }
+        }
+    }
+    return best;
+}
+
+// Keeps the two overlays on top of their pictures (the small map and the zoomed one)
+function placeWallOverlays() {
+    previewWalls.style.left = mapImg.offsetLeft + "px";
+    previewWalls.style.top = mapImg.offsetTop + "px";
+    previewWalls.style.width = mapImg.clientWidth + "px";
+    previewWalls.style.height = mapImg.clientHeight + "px";
+    // the outline of a hollow mark is as thick as the map's own white outline
+    if (mapImg.naturalWidth > 0) {
+        previewWalls.style.setProperty("--wall-border", Math.max(1.2, tracker.wallThick * mapImg.clientWidth / mapImg.naturalWidth).toFixed(2));
+    }
+    lightboxWalls.style.width = lightboxImg.naturalWidth + "px";
+    lightboxWalls.style.height = lightboxImg.naturalHeight + "px";
+    lightboxWalls.style.transform = lightboxImg.style.transform;
+    lightboxWalls.style.setProperty("--wall-border", tracker.wallThick.toFixed(2));
+}
+
+// Rebuilds the markers when something they depend on has changed
+function updateWallMarks() {
+    let map;
+    let cal;
+    let show;
+    let key;
+    let html;
+    let entry;
+    let snapState;
+    let width;
+    let height;
+    let tile;
+    let size;
+    let u;
+    let v;
+    let w;
+    let h;
+    let spot;
+    let snapped;
+    let thicknesses;
+    let i;
+
+    map = getShownMap();
+    show = (tracker.on === true && tracker.latest !== null && tracker.latest.index === currentIndex && tracker.wallStyle !== "off" &&
+        tracker.pushed !== null && tracker.pushed.length > 0 && markerAllowedOn(map) && mapImg.complete && mapImg.naturalWidth > 0);
+
+    entry = null;
+    snapState = "off";
+    if (show === false) {
+        key = "";
+    } else {
+        cal = findCal(map, currentCode) || DEFAULT_CAL;
+        if (tracker.wallSnap === true) {
+            entry = getWallPicture(map.url);
+            snapState = entry.state;
+        }
+        key = [tracker.wallStyle, tracker.wallColor, tracker.wallSize, snapState, map.calKey, currentCode, JSON.stringify(cal), JSON.stringify(tracker.pushed), mapImg.naturalWidth, mapImg.naturalHeight].join("|");
+    }
+
+    if (key !== tracker.wallSig) {
+        tracker.wallSig = key;
+        if (show === false) {
+            previewWalls.innerHTML = "";
+            lightboxWalls.innerHTML = "";
+            trackerWallNote.textContent = "";
+        } else {
+            width = mapImg.naturalWidth;
+            height = mapImg.naturalHeight;
+            size = parseFloat(tracker.wallSize);
+            tile = pixelsPerTile(cal, width, height);
+            html = "";
+            snapped = 0;
+            thicknesses = [];
+            for (i = 0; i < tracker.pushed.length; i = i + 1) {
+                u = cal.a * (tracker.pushed[i][0] + 0.5) / 64 + cal.b * (tracker.pushed[i][1] + 0.5) / 64 + cal.c;
+                v = cal.d * (tracker.pushed[i][0] + 0.5) / 64 + cal.e * (tracker.pushed[i][1] + 0.5) / 64 + cal.f;
+                w = tile * WALL_BASE_TILES[tracker.wallStyle] * size;
+                h = w;
+
+                // centre on the map's own white square, and match its size
+                if (entry !== null && entry.state === "ready" && entry.width === width && entry.height === height) {
+                    spot = findWhiteSquare(entry, u * width, v * height, tile);
+                    if (spot !== null) {
+                        snapped = snapped + 1;
+                        thicknesses.push(spot.thick);
+                        u = spot.cx / width;
+                        v = spot.cy / height;
+                        if (tracker.wallStyle !== "ring") {
+                            w = spot.w * size;
+                            h = spot.h * size;
+                        }
+                    }
+                }
+                html = html + "<div class='wall-mark' style='left:" + (u * 100).toFixed(3) + "%;top:" + (v * 100).toFixed(3) + "%;width:" + (w / width * 100).toFixed(3) + "%;height:" + (h / height * 100).toFixed(3) + "%'></div>";
+            }
+            if (thicknesses.length > 0) {
+                thicknesses.sort(function (first, second) { return first - second; });
+                tracker.wallThick = thicknesses[Math.floor(thicknesses.length / 2)];
+            }
+            previewWalls.innerHTML = html;
+            lightboxWalls.innerHTML = html;
+            previewWalls.className = "wall-marks walls-" + tracker.wallStyle + " walls-" + tracker.wallColor;
+            lightboxWalls.className = "wall-marks walls-" + tracker.wallStyle + " walls-" + tracker.wallColor;
+            placeWallOverlays();
+
+            if (tracker.wallSnap === false) {
+                trackerWallNote.textContent = "Marks use the calibration only.";
+            } else if (snapState === "loading") {
+                trackerWallNote.textContent = "Reading the map picture to snap the marks...";
+            } else if (snapState === "failed") {
+                trackerWallNote.textContent = "Marks use the calibration only: this map picture can't be read by the page.";
+            } else {
+                trackerWallNote.textContent = "Marks snapped to the map's white squares: " + snapped + " of " + tracker.pushed.length + ".";
+            }
+        }
+    }
+}
+
+// The size and colour of the stats text
+function applyStatsStyle() {
+    document.documentElement.style.setProperty("--stats-size", tracker.statsSize + "px");
+    document.documentElement.style.setProperty("--stats-color", tracker.statsColor);
+}
+
+// Which colour the level time gets, compared with the level's par time (when the wiki has told us it):
+// green early on, orange at three quarters of par, red past par
+function timeClass(tics, level) {
+    let facts;
+    let seconds;
+
+    facts = levelFacts[level.code];
+    if (!facts || !facts.parSeconds) {
+        return "";
+    }
+    seconds = tics / 70;
+    if (seconds > facts.parSeconds) {
+        return "time-over";
+    }
+    if (seconds >= facts.parSeconds * PAR_WARN_FRACTION) {
+        return "time-warn";
+    }
+    return "time-ok";
+}
+
+function parText(level) {
+    let facts;
+
+    facts = levelFacts[level.code];
+    if (facts && facts.parSeconds) {
+        return Math.floor(facts.parSeconds / 60) + ":" + (facts.parSeconds % 60 < 10 ? "0" : "") + (facts.parSeconds % 60);
+    }
+    return "";
+}
+
+function updateTrackerStats() {
+    let st;
+    let level;
+    let where;
+    let html;
+    let kind;
+    let par;
+    let timeHtml;
+
+    st = tracker.stats;
+    if (tracker.on !== true || tracker.showStats !== true || tracker.latest === null) {
+        trackerStatsBox.hidden = true;
+        lbStats.hidden = true;
+    } else if (st === null) {
+        trackerStatsBox.innerHTML = "<span class='stat-note'>Level stats need the updated ECWolf patch.</span>";
+        trackerStatsBox.hidden = false;
+        lbStats.hidden = true;
+    } else {
+        level = levels[tracker.latest.index];
+        kind = timeClass(st.tics, level);
+        par = parText(level);
+        timeHtml = "<span class='stat-time " + kind + "'>" + levelTimeText(st.tics) + (kind === "time-over" ? " over" : "") + "</span>" + (par !== "" ? "<span class='stat-par'>par " + par + "</span>" : "");
+
+        where = "";
+        if (tracker.latest.index !== currentIndex) {
+            where = "<span class='stat-note'>ECWolf is on " + escapeHtml(level.name) + "</span>";
+        }
+        html = "<span><span class='stat-label'>Time</span>" + timeHtml + "</span>" +
+            "<span><span class='stat-label'>Kills</span>" + percentText(st.kills, st.killTotal) + " (" + st.kills + "/" + st.killTotal + ")</span>" +
+            "<span><span class='stat-label'>Secrets</span>" + percentText(st.secrets, st.secretTotal) + " (" + st.secrets + "/" + st.secretTotal + ")</span>" +
+            "<span><span class='stat-label'>Treasure</span>" + percentText(st.treasure, st.treasureTotal) + " (" + st.treasure + "/" + st.treasureTotal + ")</span>" + where;
+        trackerStatsBox.innerHTML = html;
+        trackerStatsBox.hidden = false;
+
+        lbStats.innerHTML = "<span class='stat-time " + kind + "'>" + levelTimeText(st.tics) + "</span> \u00b7 <span class='stat-label'>K</span>" + percentText(st.kills, st.killTotal) +
+            " \u00b7 <span class='stat-label'>S</span>" + percentText(st.secrets, st.secretTotal) + " \u00b7 <span class='stat-label'>T</span>" + percentText(st.treasure, st.treasureTotal);
+        lbStats.hidden = false;
+    }
+}
+
+// What the player's map name means here. ECWolf names the Wolfenstein 3D maps
+// MAP01 to MAP60: ten per episode, in the same order as this page's levels.
+function levelIndexFromMapName(name) {
+    let match;
+    let index;
+
+    index = null;
+    match = /^MAP(\d+)$/i.exec(name);
+    if (match) {
+        index = parseInt(match[1], 10) - 1;
+        if (index < 0 || index >= levels.length) {
+            index = null;
+        }
+    }
+    return index;
+}
+
+function handleTrackerFeed(feed) {
+    let index;
+    let level;
+    let previousKey;
+    let i;
+
+    if (feed.ok !== true) {
+        tracker.latest = null;
+        setFeedStatus("Connected to ecwolf_tracker.py. Waiting for ECWolf: " + (feed.reason || "no position yet"), "waiting", false);
+    } else if (feed.age > TRACKER_STALE_SECONDS) {
+        tracker.latest = null;
+        setFeedStatus("ECWolf stopped sending its position " + Math.round(feed.age) + " seconds ago. Paused, in a menu or closed?", "paused", false);
+    } else {
+        index = levelIndexFromMapName(feed.map);
+        if (index === null) {
+            tracker.latest = null;
+            setFeedStatus("ECWolf is on " + feed.map + ", which this page has no map for.", "unknown map", false);
+        } else {
+            level = levels[index];
+            tracker.latest = { index: index, x: feed.x, y: feed.y, angle: feed.angle, age: feed.age };
+            tracker.stats = readStats(feed);
+            tracker.pushed = readPushed(feed);
+            setFeedStatus("Live: " + level.name + ", tile " + feed.x.toFixed(1) + " / " + feed.y.toFixed(1), "live", true);
+
+            // when the player changes level, follow them (but let the person browse in between)
+            if (tracker.follow === true && feed.map !== tracker.lastMap && index !== currentIndex) {
+                previousKey = getShownMap() !== null ? getShownMap().calKey : "standard";
+                select.value = index;
+                updateDisplay();
+                // if the dot is on the other maps too, stay on the same kind of map (for example the route map)
+                if (tracker.allMaps === true && previousKey !== "standard") {
+                    for (i = 0; i < currentMaps.length; i = i + 1) {
+                        if (currentMaps[i].calKey === previousKey && i !== currentMapIndex) {
+                            currentMapIndex = i;
+                            showCurrentMap();
+                        }
+                    }
+                }
+            }
+            tracker.lastMap = feed.map;
+            ensureTrackerFrames();
+        }
+    }
+    updateTrackerMarkers();
+    updateTrackerStats();
+    updateWallMarks();
+}
+
+function askTracker() {
+    let controller;
+    let timeout;
+
+    if (tracker.busy === false) {
+        tracker.busy = true;
+        controller = new AbortController();
+        timeout = setTimeout(function () { controller.abort(); }, 1500);
+
+        fetch(TRACKER_URL, { cache: "no-store", signal: controller.signal })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(
+                function (feed) {
+                    clearTimeout(timeout);
+                    tracker.busy = false;
+                    if (tracker.on === true) {
+                        handleTrackerFeed(feed);
+                    }
+                },
+                function () {
+                    clearTimeout(timeout);
+                    tracker.busy = false;
+                    if (tracker.on === true) {
+                        tracker.latest = null;
+                        setFeedStatus("Can't reach ecwolf_tracker.py on this computer. Is it running?", "not connected", false);
+                        updateTrackerMarkers();
+                        updateTrackerStats();
+                        updateWallMarks();
+                    }
+                }
+            );
+    }
+}
+
+function startTracker() {
+    clearInterval(tracker.timer);
+    tracker.lastMap = "";
+    setTrackerStatus("Connecting...", "connecting", false, 0);
+    askTracker();
+    tracker.timer = setInterval(askTracker, TRACKER_INTERVAL_MS);
+}
+
+function stopTracker() {
+    clearInterval(tracker.timer);
+    tracker.timer = null;
+    tracker.latest = null;
+    tracker.shown = null;
+    if (tracker.raf !== null) {
+        cancelAnimationFrame(tracker.raf);
+        tracker.raf = null;
+    }
+    tracker.calibrating = false;
+    tracker.samples = [];
+    previewContainer.classList.remove("calibrating");
+    trackerCalBtn.textContent = "Calibrate";
+    hideCalibrationBanner();
+    setTrackerStatus("Off.", "off", false);
+    updateTrackerMarkers();
+    updateTrackerStats();
+    updateWallMarks();
+}
+
+// --- calibration: two or three clicks on the map ---
+// The steps are shown in a box right under the map, so the map and the instructions are in view together.
+function showCalibrationBanner(title, text, kind, hideAfterMs) {
+    clearTimeout(calibBannerTimer);
+    calibTitle.textContent = title;
+    calibText.textContent = text;
+    calibBanner.className = "calib-banner" + (kind ? " " + kind : "");
+    calibCancel.hidden = (tracker.calibrating === false);
+    calibBanner.hidden = false;
+    if (hideAfterMs) {
+        calibBannerTimer = setTimeout(hideCalibrationBanner, hideAfterMs);
+    }
+}
+
+function hideCalibrationBanner() {
+    clearTimeout(calibBannerTimer);
+    calibBanner.hidden = true;
+}
+
+function clicksNeeded() {
+    return tracker.calMode === "3" ? 3 : 2;
+}
+
+// What to tell the person for each step
+function calibrationStepText(step) {
+    if (step === 1) {
+        return "Stand still in ECWolf, then click the spot on the map above where your player is. For the best accuracy, stand somewhere you can recognise on the map, like a corridor corner or a doorway.";
+    }
+    if (step === 2) {
+        return "Now walk to a place far away from the first spot (the further the better, ideally the other side of the map), stand still, and click where you are on the map.";
+    }
+    return "One more: walk to a third place that makes a triangle with the first two (not in a straight line with them), stand still, and click where you are.";
+}
+
+function showCalibrationStep(step, problem) {
+    let title;
+    let text;
+
+    title = "Calibrating the dot: step " + step + " of " + clicksNeeded();
+    text = calibrationStepText(step);
+    if (problem) {
+        text = problem + " " + text;
+    }
+    showCalibrationBanner(title, text, problem ? "problem" : "", 0);
+    setTrackerStatus("Calibrating: follow the steps shown under the map.", "calibrating", false);
+}
+
+// Brings the map and the calibration steps into view together (scrolling the left panel and the
+// page as needed): the top of the map first, then, if the steps box is still off the bottom
+// of the screen, just enough to show it.
+function scrollCalibrationIntoView() {
+    previewContainer.scrollIntoView({ block: "start" });
+    if (calibBanner.getBoundingClientRect().bottom > window.innerHeight - 8) {
+        calibBanner.scrollIntoView({ block: "end" });
+    }
+}
+
+function startCalibration() {
+    let map;
+    let why;
+
+    map = getShownMap();
+    why = "";
+    if (tracker.on === false) {
+        why = "Turn the tracker on first.";
+    } else if (markerAllowedOn(map) === false) {
+        why = "Tick \"Also show it on the other maps\" first, to use the dot on this map.";
+    } else if (tracker.latest === null || tracker.latest.index !== currentIndex) {
+        why = "Have ECWolf running on the level shown here first, so there is a position to match.";
+    }
+
+    if (why !== "") {
+        setTrackerStatus(why, trackerSummary.textContent, false, 5);
+        showCalibrationBanner("Can't calibrate yet", why, "problem", 7000);
+    } else {
+        tracker.calibrating = true;
+        tracker.samples = [];
+        previewContainer.classList.add("calibrating");
+        trackerCalBtn.textContent = "Cancel";
+        showCalibrationStep(1, "");
+        scrollCalibrationIntoView();
+    }
+}
+
+function cancelCalibration() {
+    tracker.calibrating = false;
+    tracker.samples = [];
+    previewContainer.classList.remove("calibrating");
+    trackerCalBtn.textContent = "Calibrate";
+    hideCalibrationBanner();
+}
+
+// The determinant of a 3 by 3 table of numbers
+function det3(r) {
+    return r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1]) - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0]) + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0]);
+}
+
+// Solves  value = a * X + b * Y + c  through three points (null if they lie in a line).
+// Each point has X as .a and Y as .b; key says which value to fit ("u" or "v").
+function solveThree(points, key) {
+    let rows;
+    let values;
+    let det;
+    let i;
+
+    rows = [];
+    values = [];
+    for (i = 0; i < 3; i = i + 1) {
+        rows.push([points[i].a, points[i].b, 1]);
+        values.push(points[i][key]);
+    }
+    det = det3(rows);
+    if (Math.abs(det) < 0.0004) {
+        return null;
+    }
+
+    // Cramer's rule: put the values in place of one column at a time
+    function withValues(column) {
+        let table;
+        let row;
+        let col;
+
+        table = [];
+        for (row = 0; row < 3; row = row + 1) {
+            table.push([]);
+            for (col = 0; col < 3; col = col + 1) {
+                table[row].push(col === column ? values[row] : rows[row][col]);
+            }
+        }
+        return det3(table);
+    }
+    return { a: withValues(0) / det, b: withValues(1) / det, c: withValues(2) / det };
+}
+
+// Best offset and size through two clicks (a top-down map). A tile is square, so on a picture
+// that isn't square the up-and-down scale is "ratio" (picture width / picture height) times the
+// left-to-right scale.
+function fitTwo(samples, ratio) {
+    let dX;
+    let dY;
+    let dU;
+    let dV;
+    let scale;
+    let meanX;
+    let meanY;
+    let meanU;
+    let meanV;
+
+    dX = samples[1].a - samples[0].a;
+    dY = samples[1].b - samples[0].b;
+    dU = samples[1].u - samples[0].u;
+    dV = samples[1].v - samples[0].v;
+    scale = (dX * dU + ratio * dY * dV) / (dX * dX + ratio * ratio * dY * dY);
+    meanX = (samples[0].a + samples[1].a) / 2;
+    meanY = (samples[0].b + samples[1].b) / 2;
+    meanU = (samples[0].u + samples[1].u) / 2;
+    meanV = (samples[0].v + samples[1].v) / 2;
+    return { a: scale, b: 0, c: meanU - scale * meanX, d: 0, e: scale * ratio, f: meanV - scale * ratio * meanY };
+}
+
+// How far (in screen pixels) the calibration puts the clicked spots from where they were clicked
+function worstMiss(cal, samples, width, height) {
+    let worst;
+    let du;
+    let dv;
+    let i;
+
+    worst = 0;
+    for (i = 0; i < samples.length; i = i + 1) {
+        du = (cal.a * samples[i].a + cal.b * samples[i].b + cal.c - samples[i].u) * width;
+        dv = (cal.d * samples[i].a + cal.e * samples[i].b + cal.f - samples[i].v) * height;
+        worst = Math.max(worst, Math.sqrt(du * du + dv * dv));
+    }
+    return worst;
+}
+
+function finishCalibration(cal, advice) {
+    let map;
+
+    map = getShownMap();
+    if (map.calKey === "standard") {
+        tracker.cals.standard = cal;
+    } else {
+        // this map's own, and the starting point for other maps from the same source
+        tracker.cals[map.calKey + "@" + currentCode] = cal;
+        tracker.cals[map.calKey] = cal;
+    }
+    saveTrackerSettings();
+    cancelCalibration();
+    updateTrackerMapNote();
+    updateWallMarks();
+    setTrackerStatus("Calibrated. The dot should now sit on your position.", "calibrated", true, 5);
+    showCalibrationBanner("Calibrated", "The dot should now sit on your position. Walk around to check it." + (advice ? " " + advice : ""), "done", advice ? 20000 : 8000);
+}
+
+function calibrationClick(e) {
+    let rect;
+    let u;
+    let v;
+    let sample;
+    let cal;
+    let u3;
+    let v3;
+    let tooClose;
+    let needed;
+    let miss;
+    let i;
+
+    rect = mapImg.getBoundingClientRect();
+    u = (e.clientX - rect.left) / rect.width;
+    v = (e.clientY - rect.top) / rect.height;
+    needed = clicksNeeded();
+
+    if (tracker.latest === null || tracker.latest.index !== currentIndex) {
+        showCalibrationStep(tracker.samples.length + 1, "There is no live position for this level right now. Is ECWolf still running on this level?");
+    } else if (u < 0 || u > 1 || v < 0 || v > 1) {
+        showCalibrationStep(tracker.samples.length + 1, "That click was outside the map picture.");
+    } else {
+        sample = { a: tracker.latest.x / 64, b: tracker.latest.y / 64, u: u, v: v };
+
+        // every spot has to be well away from the earlier ones
+        tooClose = false;
+        for (i = 0; i < tracker.samples.length; i = i + 1) {
+            if (Math.pow(sample.a - tracker.samples[i].a, 2) + Math.pow(sample.b - tracker.samples[i].b, 2) < Math.pow(CAL_MIN_TILES / 64, 2)) {
+                tooClose = true;
+            }
+        }
+
+        if (tooClose === true) {
+            showCalibrationStep(tracker.samples.length + 1, "That spot is too close to an earlier one (they need to be at least " + CAL_MIN_TILES + " tiles apart).");
+        } else {
+            tracker.samples.push(sample);
+            if (tracker.samples.length < needed) {
+                showCalibrationStep(tracker.samples.length + 1, "");
+            } else if (needed === 2) {
+                cal = normalizeCal(fitTwo(tracker.samples, mapImg.naturalWidth / mapImg.naturalHeight));
+                if (cal === null) {
+                    tracker.samples = [];
+                    showCalibrationStep(1, "Those clicks don't add up to a sensible map size, so let's start again.");
+                } else {
+                    miss = worstMiss(cal, tracker.samples, mapImg.clientWidth, mapImg.clientHeight);
+                    finishCalibration(cal, miss > 0.012 * Math.max(mapImg.clientWidth, mapImg.clientHeight) ? "The two clicks didn't quite agree (about " + Math.round(miss) + " pixels off on the map), so the dot may be a little off. For the most accurate result, use the 3 clicks option." : "");
+                }
+            } else {
+                u3 = solveThree(tracker.samples, "u");
+                v3 = solveThree(tracker.samples, "v");
+                cal = (u3 !== null && v3 !== null) ? normalizeCal({ a: u3.a, b: u3.b, c: u3.c, d: v3.a, e: v3.b, f: v3.c }) : null;
+                if (cal === null) {
+                    tracker.samples = [];
+                    showCalibrationStep(1, "Those three spots were in a line, or don't make sense together, so let's start again.");
+                } else {
+                    finishCalibration(cal, "");
+                }
+            }
+        }
+        updateTrackerMarkers();
+    }
+}
+
+// Clicking the small map opens it large, or counts as a calibration click
+function onPreviewClick(e) {
+    if (tracker.calibrating === true) {
+        calibrationClick(e);
+    } else {
+        openZoom();
+    }
+}
+
+trackerOnBox.addEventListener("change", function () {
+    tracker.on = trackerOnBox.checked;
+    saveTrackerSettings();
+    if (tracker.on === true) {
+        startTracker();
+    } else {
+        stopTracker();
+    }
+});
+trackerFollowBox.addEventListener("change", function () {
+    tracker.follow = trackerFollowBox.checked;
+    tracker.lastMap = "";      // so turning it on takes you to the player's level straight away
+    saveTrackerSettings();
+});
+trackerAllMapsBox.addEventListener("change", function () {
+    tracker.allMaps = trackerAllMapsBox.checked;
+    if (tracker.allMaps === false && tracker.calibrating === true && markerAllowedOn(getShownMap()) === false) {
+        cancelCalibration();
+    }
+    saveTrackerSettings();
+    updateTrackerMapNote();
+    updateTrackerMarkers();
+    updateWallMarks();
+});
+function wallSettingChanged() {
+    tracker.wallStyle = trackerWallStyle.value;
+    tracker.wallColor = trackerWallColor.value;
+    tracker.wallSize = trackerWallSize.value;
+    tracker.wallSnap = trackerWallSnap.checked;
+    saveTrackerSettings();
+    updateWallMarks();
+}
+trackerWallStyle.addEventListener("change", wallSettingChanged);
+trackerWallColor.addEventListener("change", wallSettingChanged);
+trackerWallSize.addEventListener("change", wallSettingChanged);
+trackerWallSnap.addEventListener("change", wallSettingChanged);
+trackerStatsOnBox.addEventListener("change", function () {
+    tracker.showStats = trackerStatsOnBox.checked;
+    saveTrackerSettings();
+    updateTrackerStats();
+});
+trackerStatsSize.addEventListener("change", function () {
+    tracker.statsSize = trackerStatsSize.value;
+    applyStatsStyle();
+    saveTrackerSettings();
+});
+trackerStatsColor.addEventListener("change", function () {
+    tracker.statsColor = trackerStatsColor.value;
+    applyStatsStyle();
+    saveTrackerSettings();
+});
+trackerInfoBtn.addEventListener("click", function () {
+    trackerInfo.hidden = !trackerInfo.hidden;
+    trackerInfoBtn.setAttribute("aria-expanded", trackerInfo.hidden ? "false" : "true");
+});
+calibCancel.addEventListener("click", function () {
+    cancelCalibration();
+    setTrackerStatus("Calibration cancelled.", trackerSummary.textContent, false, 3);
+});
+trackerCalMode.addEventListener("change", function () {
+    tracker.calMode = trackerCalMode.value;
+    if (tracker.calibrating === true) {
+        cancelCalibration();
+    }
+    saveTrackerSettings();
+});
+trackerCalBtn.addEventListener("click", function () {
+    if (tracker.calibrating === true) {
+        cancelCalibration();
+        setTrackerStatus("Calibration cancelled.", trackerSummary.textContent, false, 3);
+    } else {
+        startCalibration();
+    }
+});
+trackerResetBtn.addEventListener("click", function () {
+    let map;
+
+    map = getShownMap();
+    if (map !== null) {
+        delete tracker.cals[map.calKey];
+        delete tracker.cals[map.calKey + "@" + currentCode];
+    }
+    saveTrackerSettings();
+    cancelCalibration();
+    updateTrackerMapNote();
+    updateTrackerMarkers();
+    updateWallMarks();
+    setTrackerStatus("Calibration reset for this map: the picture is assumed to be the whole map.", trackerSummary.textContent, false, 4);
+});
+
+loadTrackerSettings();
+trackerOnBox.checked = tracker.on;
+trackerFollowBox.checked = tracker.follow;
+trackerAllMapsBox.checked = tracker.allMaps;
+trackerStatsOnBox.checked = tracker.showStats;
+trackerWallStyle.value = tracker.wallStyle;
+trackerWallColor.value = tracker.wallColor;
+trackerWallSize.value = tracker.wallSize;
+trackerWallSnap.checked = tracker.wallSnap;
+trackerStatsSize.value = tracker.statsSize;
+trackerStatsColor.value = tracker.statsColor;
+applyStatsStyle();
+trackerCalMode.value = tracker.calMode;
+if (TRACKER_HELP_URL !== "") {
+    document.getElementById("trackerHelp").innerHTML = "<a href=\"" + TRACKER_HELP_URL + "\" target=\"_blank\" rel=\"noopener\">How to set it up</a>";
+}
+updateTrackerMapNote();
+if (tracker.on === true) {
+    startTracker();
+}
 
 // ---------------------------------------------------------------
 // NAVIGATION AND KEYBOARD
