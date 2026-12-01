@@ -13,6 +13,7 @@ There is nothing to install and nothing to build. It is one HTML file (`index.ht
 - **Level info from the Wolfenstein Wiki.** Stats, layout, strategy, secrets, walkthrough video and so on, in collapsible sections with a contents box. Each level's info is fetched once per visit and remembered, and the next and previous maps are loaded quietly in the background so switching is quick. One switch keeps every section open or closed, and remembers your choice.
 - **Links to the level's wiki article and to the Steam guide**, which opens at the section for the current level.
 - **Speedrun records** from speedrun.com, plus whatever the wiki says about speedrunning for that level. Where the fastest "100%" run has only a few secrets, the nearest run with (nearly) all of them is listed too.
+- **Download maps.** The **Download maps** box under the map saves the map on screen as a picture, or zips up all of a level's maps, a whole episode, all 60 standard maps, the Steam guide maps, or everything. Each zip has a short `Credits.txt` inside. The zip is made in your browser, nothing is uploaded.
 - **Warnings and hints.** Levels with a wall that can block other secrets (Episode 2 Floor 8, the Aardwolf maze, and Episode 4 Floor 2) have a warning box. In the zoomed map a "Warning & solution" button opens the same text beside the map.
 - **Score estimates** for each level, including the end-of-level bonuses and par time, with an allowance for floors that can't reach 100%.
 
@@ -39,6 +40,7 @@ To host it, put it anywhere that serves static files. On GitHub Pages: **Setting
 - **Maps:** the images are loaded directly from the wiki's image server. Each file's folder is the first character, then the first two characters, of the MD5 hash of its file name (for example `WOLF3D_E2M01.PNG` is in `a/ad/`). These folders are in the `mapPaths` list at the top of the script. Extra maps come from `extraMaps` (a few hand-picked ones), from the Steam guide (`steamGuideMaps`), and from the Map section of each level's wiki page.
 - **Level info:** when the level changes, the page asks the wiki's MediaWiki API for that level's page and picks out the intro, the stats table and every section except the map and a few others. If the normal request is blocked by the browser, it falls back to a script-tag request.
 - **Records:** the page asks the speedrun.com API for each level's records, the first time you look at that level in a visit.
+- **Downloads:** the page fetches each picture itself and builds the zip in your browser. That only works for pictures whose server allows the page to copy them. Any that it can't copy are left out and listed in the box, and a single map that can't be copied is opened in a new tab instead.
 - **Safety:** wiki content is cleaned before it is shown. Scripts, styles and frames are removed, and so are all attributes except the addresses of links and pictures. Only links to other wiki pages are kept, and pictures are kept only if they come from the wiki's own image servers.
 
 ## Configuration
